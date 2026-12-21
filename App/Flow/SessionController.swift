@@ -86,7 +86,6 @@ final class SessionController {
         UIApplication.shared.isIdleTimerDisabled = false
         switch outcome {
         case .completed(let summary):
-            // Requires SessionKit's `SessionOutcome.completed(SessionSummary)` (Stream F).
             onSessionCompleted?(summary)
             phase = .summary(summary)
         case .tooShort:
