@@ -106,9 +106,18 @@ written here but can only be compiled on a Mac.
 | E alignment + live tracking | done (merged); MatchingWorker uses AlignmentMatcher + LiveTracker by default |
 | F session plumbing | done (merged); the simulator runs on `SimulatedSessionEngine` |
 | G Summary + History UI | written, not yet compiled (needs a Mac) |
-| D iOS audio + real engine | in progress (moved from Wave 1: it depends on B) |
+| D iOS audio + real engine | written, not yet compiled (needs a Mac + device); see `docs/DEVICE_TESTING.md` |
 
 Package: 110 tests passing on Linux (`swift test`, ~15 s).
+
+### Known gaps
+- Nothing in `App/` or `AudioIO` has been compiled yet. First step on a Mac:
+  `xcodegen generate`, build, fix compile errors.
+- Bluetooth calibration asks the user to hold an earbud to the mic, but the
+  Calibrate screen doesn't say so yet.
+- Leaving the Calibrate screen doesn't cancel the engine's calibration (audio
+  runs on for up to ~7 s).
+- Tap-along calibration exists in the engine but has no UI.
 
 ### Changes from the plan made while building
 - **Onset detection** compares hop energy with energy 2–3 hops earlier (the
