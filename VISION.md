@@ -82,6 +82,79 @@ so you can see exactly where your time starts to drift.
 Stage lengths can start as a fixed number of bars each; making them adjustable
 can come later.
 
+## Look and feel
+
+Simple, clean and vibrant. Bright colors on a dark background, very little text,
+very few controls. Visual feedback does the talking. The style comes from
+Terminal Wrapped (`thegoldenmule/terminal-wrapped`, see
+`docs/plans/ui-design.md` §3 there).
+
+### Principles
+
+- **One thing per screen.** Each screen has one job and one main action.
+- **Show, don't tell.** A hit is a dot, a glow or a color, not a sentence.
+  Numbers are big and few.
+- **Few controls.** Home is a tempo, a mode toggle and a big start button.
+  Everything else can wait or doesn't exist.
+- **Feedback you can read from the drum stool.** The live screen has to be
+  readable at arm's length, mid-groove, with a glance.
+
+### Palette (borrowed from Terminal Wrapped)
+
+| Role | Color |
+|---|---|
+| Background | `#020617` (slate-950), surfaces `#0b1120` |
+| Brand gradient | purple `#a855f7` → teal `#14b8a6` → green `#22c55e` |
+| Text | `#f8fafc`; secondary `#94a3b8` (slate-400, the minimum for small text) |
+| On the beat | green `#22c55e` / `#34d399` |
+| A little off | amber `#fcd34d` |
+| Way off | orange `#fb923c` → red `#ef4444` |
+| Rushing / dragging accents | blue `#38a3f5` (ahead) / coral `#df7a52` (behind) |
+
+Color shows how close a hit was. Position (left = early, right = late) shows
+the direction, so the screen never relies on color alone.
+
+Soft glows behind key elements, e.g. `0 0 32px -4px` of the accent color at
+about 45% opacity.
+
+### Typography
+
+- System font (SF Pro), **black weight, tabular numbers** for the big stats
+  (`+12 ms`, the tempo).
+- Small all-caps eyebrow labels with wide letter spacing (`RUSHING`,
+  `STAGE 3 · WHOLE NOTES`).
+- The headline number can use the brand gradient as its fill.
+
+### Key screens
+
+1. **Home:** a big tempo number (drag or scroll to change), a two-option mode
+   switch (Standard / Fading), a big glowing Start button, and a small history
+   icon. Nothing else.
+2. **Calibrate:** a single pulsing circle while the app listens to its own
+   clicks, then a checkmark. Happens automatically when needed.
+3. **Live session:**
+   - A beat pulse in the center that flashes on each click (and fades out
+     with the click in Fading mode, leaving a faint ghost where the beat is).
+   - A horizontal timing strip: the center line is "on the beat" and each hit
+     drops a dot left (early) or right (late), colored by accuracy, fading
+     over a few seconds so you see the recent spread.
+   - One big running number: the current average offset (`−8 ms`).
+   - Tap anywhere (or a single stop button) to end.
+4. **Summary card:** in the Wrapped style. The headline number counts up
+   (average offset), with one word under it (`RUSHING` / `DRAGGING` /
+   `LOCKED IN`), a consistency score, and the timing strip for the whole
+   session. For Fading mode, one small bar per stage shows where the drift
+   began. Confetti only for a genuinely tight session, so it still means
+   something.
+5. **History:** a scrolling list of compact cards (date, tempo, mode, the big
+   number in its accuracy color). Tap one for its full summary card.
+
+### Motion
+
+- Numbers count up when they appear; cards slide up and fade in.
+- Hits pop in with a quick spring; the beat pulse is a short scale/glow.
+- Respect Reduce Motion: show final states without animation.
+
 ## Out of scope (for now)
 
 - Speed-up / tempo-ramp drills
