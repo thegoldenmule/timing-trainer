@@ -95,6 +95,38 @@ written here but can only be compiled on a Mac.
 - End-to-end accuracy against a known-offset source; tune detector, thresholds and matcher parameters.
 - Spectral-flux detector only if the energy detector fails the on-device criteria.
 
+## Status (2026-12-21)
+
+| Stream | State |
+|---|---|
+| Wave 0 scaffold | done |
+| A timing model | done (merged) |
+| B audio DSP | done (merged) |
+| C design system + Home/Calibrate/Live | written, not yet compiled (needs a Mac) |
+| E alignment + live tracking | done (merged); MatchingWorker uses AlignmentMatcher + LiveTracker by default |
+| F session plumbing | done (merged); the simulator runs on `SimulatedSessionEngine` |
+| G Summary + History UI | written, not yet compiled (needs a Mac) |
+| D iOS audio + real engine | in progress (moved from Wave 1: it depends on B) |
+
+Package: 110 tests passing on Linux (`swift test`, ~15 s).
+
+### Changes from the plan made while building
+- **Onset detection** compares hop energy with energy 2–3 hops earlier (the
+  fast/slow envelope ratio double-triggered on hit tails). Measured on
+  synthetic signals: 100% recall and ≤0.05 ms median error at ≥25 dB peak SNR,
+  94% at 20 dB, poor at 15 dB (spectral flux is the fallback if devices need it).
+- **Click rejection** on the speaker route needs template subtraction (notches
+  alone left on-beat hits undetectable). This buffers input, so live dots
+  arrive about **40 ms later** than the hit. Scoring is unaffected.
+- **TimelineMapper** has a shared-clock model for built-in/wired routes and an
+  output-clock fit for Bluetooth, because assuming the nominal sample rate
+  drifts ~12 ms over 10 minutes at a 20 ppm mismatch.
+- **AlignmentMatcher** gates widened (0.75 of a gap, σ 0.35) so uniformly late
+  dense patterns align correctly.
+- **Host clock**: everything uses mach host ticks on Apple platforms.
+- The tap-along calibration absorbs the drummer's own bias (confirmed in tests);
+  see open question 1.
+
 ## Open questions (product)
 1. Tap-along calibration absorbs the drummer's own bias. Hide the rush/drag verdict for low-confidence calibrations?
 2. Bluetooth: badge as "less accurate", or discourage?
