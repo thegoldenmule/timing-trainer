@@ -27,16 +27,17 @@ struct RootView: View {
                     }
                     .transition(.slideUp)
                 }
-            case .summary(let route):
-                SummaryView(route: route) { session.dismissSummary() }
+            case .summary(let summary):
+                SummaryView(summary: summary) { session.dismissSummary() }
                     .transition(.slideUp)
             }
         }
         .animation(.cardIn, value: session.phase)
         .preferredColorScheme(.dark)
         .fullScreenCover(isPresented: $model.showingHistory) {
-            HistoryView { model.showingHistory = false }
+            HistoryView(history: model.history) { model.showingHistory = false }
         }
+        .task { await model.history.load() }
         .onChange(of: scenePhase) { _, newPhase in
             switch newPhase {
             case .background:

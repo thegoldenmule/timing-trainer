@@ -1,4 +1,5 @@
 import Foundation
+import TimingCore
 
 /// Top-level screens of the main flow. History is presented separately from Home.
 enum Phase: Equatable {
@@ -6,13 +7,8 @@ enum Phase: Equatable {
     case permissionDenied
     case calibrating
     case live
-    case summary(SummaryRoute)
-}
-
-/// Identifies a finished session's summary. Becomes the TimingCore
-/// `SessionSummary` (or its ID) when Stream A/G land.
-struct SummaryRoute: Hashable, Identifiable {
-    let id: String
+    /// The scored session that just ended (already saved to history).
+    case summary(SessionSummary)
 }
 
 enum CalibrationStatus: Equatable {

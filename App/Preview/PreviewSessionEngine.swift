@@ -11,6 +11,7 @@ final class PreviewSessionEngine: SessionEngine, @unchecked Sendable {
     private var calibrated = false
     private var performer: Task<Void, Never>?
     private var feed: PreviewHitFeed?
+    private var config: SessionConfig?
     private let continuation: AsyncStream<EngineEvent>.Continuation
     let events: AsyncStream<EngineEvent>
 
@@ -56,20 +57,25 @@ final class PreviewSessionEngine: SessionEngine, @unchecked Sendable {
         }
         lock.withLock {
             self.feed = feed
+            self.config = config
             performer = task
         }
         return live
     }
 
     func stop() async -> SessionOutcome {
-        let hits: Int = lock.withLock {
+        let (hits, config): (Int, SessionConfig?) = lock.withLock {
             performer?.cancel()
             performer = nil
             let count = feed?.hitCount ?? 0
             feed = nil
-            return count
+            return (count, self.config)
         }
-        return hits >= 8 ? .completed(summaryID: UUID().uuidString) : .tooShort
+        guard hits >= 8, let config else { return .tooShort }
+        // A scored summary resembling what was "played" (same tempo, mode, bias and jitter).
+        let summary = PreviewFixtures.forPreviewEngine(bpm: config.bpm, fading: config.mode == .fading,
+                                                       beatsPlayed: hits, biasMs: biasMs, jitterMs: jitterMs)
+        return .completed(summary)
     }
 
     // MARK: Helpers shared with #Previews

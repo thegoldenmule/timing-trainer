@@ -7,10 +7,16 @@ import SessionKit
 @Observable
 final class AppModel {
     let session: SessionController
+    let history: HistoryStoreModel
     var showingHistory = false
 
-    init(engine: any SessionEngine = EngineFactory.make()) {
+    init(engine: any SessionEngine = EngineFactory.make(),
+         history: HistoryStoreModel = HistoryStoreModel()) {
         session = SessionController(engine: engine)
+        self.history = history
+        session.onSessionCompleted = { [weak history] summary in
+            history?.save(summary)
+        }
     }
 }
 

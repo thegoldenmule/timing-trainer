@@ -20,6 +20,9 @@ final class SessionController {
     private(set) var rejectCount = 0
 
     let engine: any SessionEngine
+    /// Called with every completed session before the summary shows. AppModel
+    /// uses it to save to history.
+    @ObservationIgnored var onSessionCompleted: ((SessionSummary) -> Void)?
     @ObservationIgnored private var eventsTask: Task<Void, Never>?
     @ObservationIgnored private var pendingConfig: SessionConfig?
     @ObservationIgnored private var isStopping = false
@@ -82,8 +85,10 @@ final class SessionController {
         liveSession = nil
         UIApplication.shared.isIdleTimerDisabled = false
         switch outcome {
-        case .completed(let summaryID):
-            phase = .summary(SummaryRoute(id: summaryID))
+        case .completed(let summary):
+            // Requires SessionKit's `SessionOutcome.completed(SessionSummary)` (Stream F).
+            onSessionCompleted?(summary)
+            phase = .summary(summary)
         case .tooShort:
             rejectCount += 1
             phase = .home
