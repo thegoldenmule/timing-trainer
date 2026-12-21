@@ -1,12 +1,19 @@
 import Foundation
 import TimingCore
 
-/// Matches hits one at a time for the live screen. Stream E's `LiveTracker`
-/// will conform to this; `NearestLiveMatcher` is the stand-in.
+/// Matches hits one at a time for the live screen. The default is TimingCore's
+/// `LiveTracker`, which follows drift through silent stretches.
 public protocol LiveMatching: Sendable {
     /// Returns the ordinal and offset for a hit, or nil if it's an extra,
     /// in the count-in, or past the mode's end.
     mutating func match(_ hit: DetectedHit, timeline: ExpectedTimeline) -> (ordinal: Int, offsetMs: Double)?
+}
+
+extension LiveTracker: LiveMatching {
+    public mutating func match(_ hit: DetectedHit, timeline: ExpectedTimeline) -> (ordinal: Int, offsetMs: Double)? {
+        guard let m = ingest(hit) else { return nil }
+        return (m.ordinal, m.offsetMs)
+    }
 }
 
 /// Nearest expected note, one hit per note (a second hit on a taken note is an extra).
@@ -41,12 +48,12 @@ public final class MatchingWorker: @unchecked Sendable {
     private var finished = false
 
     public init(timeline: ExpectedTimeline, feed: HitRingBuffer = HitRingBuffer(),
-                finalMatcher: any Matcher = NearestMatcher(), liveMatcher: any LiveMatching = NearestLiveMatcher(),
+                finalMatcher: any Matcher = AlignmentMatcher(), liveMatcher: (any LiveMatching)? = nil,
                 minMatchedHits: Int = 8, hostTime: @escaping @Sendable (Double) -> UInt64) {
         self.timeline = timeline
         self.feed = feed
         self.finalMatcher = finalMatcher
-        self.liveMatcher = liveMatcher
+        self.liveMatcher = liveMatcher ?? LiveTracker(timeline: timeline)
         self.minMatchedHits = minMatchedHits
         self.hostTime = hostTime
     }
