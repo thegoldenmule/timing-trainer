@@ -19,6 +19,7 @@ scope.
 ## Layout and commands
 
 - `docs/PLAN.md`: the build plan, decisions and work breakdown.
+- `docs/MAC_NEXT_STEPS.md`: what to do next on a Mac (build, simulator, device).
 - `Packages/TimingKit`: Swift package. `TimingCore`, `TimingSimulation`,
   `AudioCore` and `SessionKit` are pure Swift and build on Linux; `AudioIO`
   is iOS only (files wrapped in `#if canImport(AVFoundation) && os(iOS)`).
