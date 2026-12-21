@@ -31,9 +31,12 @@ To get honest millisecond numbers the app has to measure this.
 - The gap between when it scheduled each click and when it heard it is the
   round-trip latency. Average it and subtract it from every measured hit.
 - Store the calibration per audio route so it isn't needed every time.
-- Caveat: with headphones the mic can't hear the click, so calibration
-  may need a fallback (e.g. a "tap along to calibrate" mode, or a known
-  per-device output latency value from the system plus input latency).
+- **The app must hear itself.** Calibration only works when the mic can hear
+  the click, so the app plays through the phone's speaker. Headphones and
+  Bluetooth aren't supported: the app refuses to calibrate or play on them.
+- **No fallbacks.** If calibration fails, you try again or you don't play.
+  There is no tap-along mode and no estimate from the system's reported
+  latencies.
 
 ### 2. Hit detection
 

@@ -40,15 +40,16 @@ These need a temporary debug screen or logging around `AVEngineIO` and
 | 2.1 | Speaker route loopback, 10 runs in a quiet room, phone on a table | All succeed; spread of R between runs < 0.5 ms; per-run spread ≤ 1 ms | Volume too low (warn below 0.4), mic data source, `LoopbackCalibrator` windows |
 | 2.2 | R plausibility | Roughly reported out + in latency + a few ms | Timestamp conventions; it's fine as long as 3.x passes |
 | 2.3 | Noisy room (speech/music) | Either succeeds with spread ≤ 1 ms or fails cleanly with "Couldn't hear the clicks" | Detector thresholds |
-| 2.4 | Wired headphones after a speaker calibration | Calibration completes instantly (transfer, medium confidence) | `LatencyEstimator.transfer` / device delta not stored |
-| 2.5 | Bluetooth (AirPods), earbud held against the mic | Earbud loopback succeeds; R 150–300 ms; repeat after reconnecting gives a new R | `LoopbackCalibrator.earbud` windows; falls back to reported latency (low confidence) |
+| 2.4 | Wired headphones plugged in, press Start | Calibration fails with "Unplug headphones: the app needs to hear its own click"; no session starts | `LatencyEstimator.preferredMethod`, error message mapping |
+| 2.5 | AirPods connected, press Start | Clicks still play from the phone speaker and calibration succeeds as on 2.1. If iOS routes to the AirPods instead, it must refuse like 2.4 | Session options (no Bluetooth options set) |
+| 2.7 | Calibration fails (cover the mic) | Cross shown with try-again; Start never plays without a valid calibration | `LiveAudioEngineError.notCalibrated` |
 | 2.6 | Re-use: restart the app on the same route | No calibration step | `CalibrationPolicy` (buffer duration, OS version, reported latency drift) |
 
 ## 3. End-to-end accuracy
 
 Use a known-offset source: a second phone or speaker playing a track of sharp
 transients at known offsets from the app's clicks, or a hardware clicker.
-Repeat on speaker, wired and Bluetooth.
+Speaker route only (headphones and Bluetooth are refused).
 
 | # | Check | Pass | If it fails |
 |---|---|---|---|
@@ -65,8 +66,8 @@ Repeat on speaker, wired and Bluetooth.
 | # | Check | Pass | If it fails |
 |---|---|---|---|
 | 4.1 | Incoming call / Siri mid-session | Session ends cleanly ("Interrupted"); partial summary if ≥ 8 hits; next Start works | `AVAudioSessionController` interruption handling |
-| 4.2 | Plug in / unplug headphones mid-session | Session ends ("Audio output changed"); next Start calibrates if the route is new | Route-change reasons |
-| 4.3 | Connect AirPods mid-session | Same as 4.2; BT calibration requested again after reconnect | `bluetoothConnectedSince` |
+| 4.2 | Plug in headphones mid-session | Session ends ("Audio output changed"); next Start refuses until unplugged | Route-change reasons |
+| 4.3 | Connect AirPods mid-session | Output stays on the speaker and the session continues, or it ends like 4.2 if iOS moves the output | Session options |
 | 4.4 | Lock the screen / switch apps mid-session | Session ends; no background audio | `SessionController.handleBackgrounded` |
 | 4.5 | Settings → Developer → Reset Media Services | App recovers; next Start works | `.mediaServicesReset` handling (a fresh `AVEngineIO` per session) |
 | 4.6 | Background the app during calibration | Calibration screen closes; audio stops within ~7 s | Calibration isn't cancelled in the engine yet (known gap) |

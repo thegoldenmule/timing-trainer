@@ -82,54 +82,20 @@ public final class LiveAudioEngine: SessionEngine, @unchecked Sendable {
             record = try await runLoopback(route: r, calibrator: LoopbackCalibrator(), method: .loopback,
                                            confidence: .high, keepTemplate: true, progress: progress)
             store.deviceDelta = LatencyEstimator.deviceDelta(loopbackResidual: record.residualSeconds, speakerRoute: r)
-        case .earbudLoopback:
-            // Bluetooth: the user holds an earbud to the phone's mic. If that
-            // fails, fall back to reported latencies (low confidence).
-            do {
-                record = try await runLoopback(route: r, calibrator: .earbud, method: .earbudLoopback,
-                                               confidence: .medium, keepTemplate: false, progress: progress)
-            } catch {
-                record = estimatedRecord(for: r)
-                progress(1)
-            }
-        default:
-            record = estimatedRecord(for: r)
-            progress(1)
+        case .unsupported:
+            // The app must hear its own click to calibrate (headphones and
+            // Bluetooth can't). A failure means retry or don't play.
+            throw LiveAudioEngineError.routeNotSupported
         }
         try store.save(record)
         return CalibrationResult(latencyMs: record.residualSeconds * 1000, confidence: Self.confidence(record.confidence))
     }
 
-    /// Tap-along calibration for routes where the mic can't hear the output.
-    /// Not used by the UI yet: it needs a "tap along" screen, and it absorbs
-    /// the drummer's own bias (records are low confidence).
-    public func calibrateTapAlong(progress: @escaping @Sendable (Double) -> Void) async throws -> CalibrationResult {
-        _ = await stop()
-        let r = try configuredRoute()
-        let cal = TapAlongCalibrator()
-        let io = AVEngineIO()
-        try io.start(clickSounds: Self.clickSounds(sampleRate: r.sampleRate))
-        defer { io.stop() }
-        let sr = io.sampleRate
-        let t0 = clock.now &+ MachHostClock.ticks(seconds: startLeadSeconds)
-        let pipeline = makePipeline(io: io, t0: t0, route: r, detector: EnergyOnsetDetector(config: .init(), sampleRate: sr))
-        let plan = cal.clickPlan(sampleRate: sr, startSample: Int64(0.5 * sr))
-        io.schedule(plan.all.enumerated().map { ScheduledClick(sessionSample: $0.element, sound: .normal, beat: $0.offset) })
-        try io.startTransport(atHostTime: t0)
-        let onsets = try await pump(io: io, pipeline: pipeline, until: plan.all.last! + Int64(0.8 * sr), clicks: plan.scored,
-                                    progress: progress)
-        let est = try cal.estimate(scoredClicks: plan.scored, onsets: onsets.map(\.rawSessionSample), sampleRate: sr)
-        let record = CalibrationRecord(key: r.key, residualSeconds: est.residualSeconds, method: .tapAlong, confidence: .low,
-                                       spreadMs: est.spreadMs, clicksUsed: est.inliers, route: r,
-                                       deviceModel: Self.deviceModel, osVersion: Self.osVersion, date: Date())
-        try store.save(record)
-        return CalibrationResult(latencyMs: est.residualSeconds * 1000, confidence: .low)
-    }
-
     public func start(_ config: SessionConfig) async throws -> LiveSession {
         _ = await stop()
         let r = try configuredRoute()
-        let record = validRecord(for: r) ?? estimatedRecord(for: r)
+        // Never play on an unmeasured latency: the app calibrates first.
+        guard let record = validRecord(for: r) else { throw LiveAudioEngineError.notCalibrated }
         let io = AVEngineIO()
         try io.start(clickSounds: Self.clickSounds(sampleRate: r.sampleRate))
         io.onConfigurationChange = { [weak self] in self?.sessionController.post(.engineConfigurationChanged) }
@@ -320,17 +286,6 @@ public final class LiveAudioEngine: SessionEngine, @unchecked Sendable {
         return OnsetPipeline(ring: io.inputRing, mapper: mapper, detector: detector)
     }
 
-    /// Reported latencies plus the device constant: `.transfer` (wired, once
-    /// the speaker has been calibrated) or `.reportedOnly`.
-    private func estimatedRecord(for r: AudioRouteInfo) -> CalibrationRecord {
-        let delta = store.deviceDelta
-        let method: CalibrationMethod = (delta != nil && r.outputPort.type == .headphones) ? .transfer : .reportedOnly
-        return CalibrationRecord(key: r.key, residualSeconds: LatencyEstimator.reported(r, deviceDelta: delta),
-                                 method: method, confidence: delta == nil || r.isBluetoothOutput ? .low : .medium,
-                                 spreadMs: 0, clicksUsed: 0, route: r, deviceModel: Self.deviceModel,
-                                 osVersion: Self.osVersion, date: Date())
-    }
-
     private func validRecord(for r: AudioRouteInfo) -> CalibrationRecord? {
         guard let rec = store.load(r.key) else { return nil }
         let since = lock.withLock { bluetoothConnectedSince }
@@ -398,8 +353,20 @@ public final class LiveAudioEngine: SessionEngine, @unchecked Sendable {
     }()
 }
 
-public enum LiveAudioEngineError: Error {
+public enum LiveAudioEngineError: Error, LocalizedError {
     case audioStalled
+    /// The app can't hear its own click on this route (headphones, Bluetooth).
+    case routeNotSupported
+    /// `start` was called without a valid calibration for the route.
+    case notCalibrated
+
+    public var errorDescription: String? {
+        switch self {
+        case .audioStalled: "The audio stopped. Try again."
+        case .routeNotSupported: "Unplug headphones: the app needs to hear its own click"
+        case .notCalibrated: "Calibrate before playing"
+        }
+    }
 }
 
 /// Collects raw input during calibration (on the polling task only).

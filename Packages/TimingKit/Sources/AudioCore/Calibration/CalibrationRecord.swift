@@ -1,7 +1,11 @@
 import Foundation
 
 public enum CalibrationMethod: String, Codable, Hashable, Sendable {
-    case loopback, earbudLoopback, transfer, reportedOnly, tapAlong
+    /// Speaker → built-in mic loopback: the only supported method.
+    case loopback
+    /// The app can't hear its own click on this route (headphones, Bluetooth);
+    /// sessions are refused.
+    case unsupported
 }
 
 public enum CalibrationConfidence: String, Codable, Hashable, Sendable { case high, medium, low }

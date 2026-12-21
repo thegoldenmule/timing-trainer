@@ -48,39 +48,18 @@ final class CalibrationTests: XCTestCase {
         }
     }
 
-    func testTapAlongEstimatesAndAbsorbsTapperBias() throws {
-        let fs = Sim.fs
-        for bias in [0.0, -0.02] {
-            var s = scene(0.150, seed: 5)
-            s.clickGainAtMic = 0   // Bluetooth/headphones: mic can't hear the click
-            let io = try Sim.makeIO(s)
-            let cal = TapAlongCalibrator()
-            let plan = cal.clickPlan(sampleRate: fs, startSample: Int64(0.5 * fs))
-            io.schedule(plan.all.map { ScheduledClick(sessionSample: $0, sound: .normal, beat: 0) })
-            var rng = SplitMix64(seed: 9)
-            for c in plan.scored { io.addHit(atSessionSample: Double(c) + (bias + 0.006 * rng.nextGaussian()) * fs) }
-            let p = Sim.pipeline(io, detector: EnergyOnsetDetector(sampleRate: fs))
-            let onsets = Sim.run(io, p, until: plan.all.last! + Int64(fs))
-            let est = try cal.estimate(scoredClicks: plan.scored, onsets: onsets.map(\.rawSessionSample), sampleRate: fs)
-            print(String(format: "tap-along, tapper bias %.0f ms → R %.2f ms (true 150, spread %.2f)", bias * 1000, est.residualSeconds * 1000, est.spreadMs))
-            XCTAssertEqual(est.residualSeconds, 0.150 + bias, accuracy: 0.006)
-        }
-    }
-
     func testLatencyEstimator() {
         let spk = AudioRouteInfo(outputPort: PortInfo(type: .builtInSpeaker, uid: "spk", name: "Speaker"),
                                  inputPort: PortInfo(type: .builtInMic, uid: "mic", name: "Mic"),
                                  sampleRate: 48_000, ioBufferDuration: 0.00533, reportedOutputLatency: 0.010, reportedInputLatency: 0.004)
         XCTAssertEqual(LatencyEstimator.deviceDelta(loopbackResidual: 0.030, speakerRoute: spk), 0.016, accuracy: 1e-12)
-        XCTAssertEqual(LatencyEstimator.transfer(speakerResidual: 0.030, speakerOutputLatency: 0.010, newOutputLatency: 0.004), 0.024, accuracy: 1e-12)
-        XCTAssertEqual(LatencyEstimator.reported(spk, deviceDelta: 0.016), 0.030, accuracy: 1e-12)
         XCTAssertEqual(LatencyEstimator.preferredMethod(for: spk), .loopback)
         var bt = spk
         bt.outputPort = PortInfo(type: .bluetoothA2DP, uid: "bt", name: "AirPods")
-        XCTAssertEqual(LatencyEstimator.preferredMethod(for: bt), .earbudLoopback)
+        XCTAssertEqual(LatencyEstimator.preferredMethod(for: bt), .unsupported)
         var wired = spk
         wired.outputPort = PortInfo(type: .headphones, uid: "w", name: "Wired")
-        XCTAssertEqual(LatencyEstimator.preferredMethod(for: wired), .transfer)
+        XCTAssertEqual(LatencyEstimator.preferredMethod(for: wired), .unsupported)
     }
 }
 

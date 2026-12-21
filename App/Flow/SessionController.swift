@@ -67,7 +67,8 @@ final class SessionController {
                 phase = .home
             }
         } catch {
-            calibration = .failed(message: "Couldn't hear the clicks")
+            // No fallback: a failed calibration means try again or don't play.
+            calibration = .failed(message: (error as? LocalizedError)?.errorDescription ?? "Couldn't hear the clicks")
         }
     }
 

@@ -31,14 +31,6 @@ public struct LoopbackCalibrator: Sendable {
     public var maxSpreadMs = 1.0
     public init() {}
 
-    /// Settings for a Bluetooth route (earbud held to the mic).
-    public static var earbud: LoopbackCalibrator {
-        var c = LoopbackCalibrator()
-        c.maxLagSeconds = 0.6
-        c.maxSpreadMs = 3.0
-        return c
-    }
-
     /// Irregularly spaced click times (session samples), after a quiet lead-in.
     public func clickPlan(sampleRate: Double, seed: UInt64) -> [Int64] {
         var rng = SplitMix64(seed: seed)
@@ -97,71 +89,17 @@ public struct LoopbackCalibrator: Sendable {
     }
 }
 
-/// Fallback when the mic can't hear the output: the user taps along.
-/// Caveat: this absorbs the drummer's own mean asynchrony (people tap early),
-/// so records from it are low confidence.
-public struct TapAlongCalibrator: Sendable {
-    public var bpm = 90.0
-    public var countInBeats = 4
-    public var taps = 16
-    public var minInliers = 10
-    public var maxSpreadMs = 15.0
-    public var maxLagSeconds = 0.4
-    public init() {}
-
-    /// Click times (session samples) for count-in + taps, starting at `startSample`.
-    public func clickPlan(sampleRate: Double, startSample: Int64) -> (all: [Int64], scored: [Int64]) {
-        let spb = sampleRate * 60 / bpm
-        let all = (0..<(countInBeats + taps)).map { startSample + Int64((Double($0) * spb).rounded()) }
-        return (all, Array(all.suffix(taps)))
-    }
-
-    public func estimate(scoredClicks: [Int64], onsets: [Double], sampleRate: Double) throws -> CalibrationEstimate {
-        let sorted = onsets.sorted()
-        let spb = sampleRate * 60 / bpm
-        var residuals: [Double] = []
-        for c in scoredClicks {
-            // Taps arrive after the click by roughly the latency; take the nearest
-            // onset within (−0.5 beat, maxLag] of the click.
-            let lo = Double(c) - 0.5 * spb, hi = Double(c) + min(maxLagSeconds * sampleRate, 0.5 * spb + maxLagSeconds * sampleRate)
-            let cands = sorted.filter { $0 >= lo && $0 <= hi }
-            if let o = cands.min(by: { abs($0 - Double(c)) < abs($1 - Double(c)) }) { residuals.append(o - Double(c)) }
-        }
-        guard residuals.count >= minInliers else { throw CalibrationError.tooFewClicks(heard: residuals.count, needed: minInliers) }
-        let m = RobustStats.median(residuals)!
-        let sigma = RobustStats.robustSigma(residuals)!
-        let inliers = residuals.filter { abs($0 - m) <= max(3 * sigma, 0.002 * sampleRate) }
-        guard inliers.count >= minInliers else { throw CalibrationError.tooFewClicks(heard: inliers.count, needed: minInliers) }
-        let spreadMs = (RobustStats.robustSigma(inliers) ?? 0) / sampleRate * 1000
-        guard spreadMs <= maxSpreadMs else { throw CalibrationError.tooNoisy(spreadMs: spreadMs) }
-        return CalibrationEstimate(residualSeconds: RobustStats.median(inliers)! / sampleRate, spreadMs: spreadMs,
-                                   inliers: inliers.count, rejected: residuals.count - inliers.count)
-    }
-}
-
-/// Estimates for routes that can't be measured by loopback.
+/// Which routes can be calibrated. The app has to hear its own click, so only
+/// the built-in speaker with the built-in mic is supported. Headphones and
+/// Bluetooth are refused: there is no estimated fallback.
 public enum LatencyEstimator {
     /// δ = R_loopback(speaker) − (reportedOut + reportedIn) on the speaker route.
     public static func deviceDelta(loopbackResidual r: Double, speakerRoute: AudioRouteInfo) -> Double {
         r - (speakerRoute.reportedOutputLatency + speakerRoute.reportedInputLatency)
     }
 
-    /// Wired headphones with the built-in mic: swap the output latency.
-    public static func transfer(speakerResidual r: Double, speakerOutputLatency: Double, newOutputLatency: Double) -> Double {
-        r - speakerOutputLatency + newOutputLatency
-    }
-
-    /// Last resort: reported latencies plus the device constant (0 if unknown).
-    public static func reported(_ route: AudioRouteInfo, deviceDelta: Double?) -> Double {
-        route.reportedOutputLatency + route.reportedInputLatency + (deviceDelta ?? 0)
-    }
-
-    /// Picks the method for a route (see the plan's table).
     public static func preferredMethod(for route: AudioRouteInfo) -> CalibrationMethod {
-        if route.supportsLoopback { return .loopback }
-        if route.isBluetoothOutput { return .earbudLoopback }
-        if route.outputPort.type == .headphones && route.inputPort.type == .builtInMic { return .transfer }
-        return .reportedOnly
+        route.supportsLoopback ? .loopback : .unsupported
     }
 }
 

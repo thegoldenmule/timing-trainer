@@ -42,8 +42,9 @@ scope.
 - Swift + SwiftUI, iOS only.
 - `AVAudioEngine` for both click playback (`AVAudioPlayerNode`, scheduled
   sample-accurately) and mic capture, so both share one sample clock.
-- `AVAudioSession` with a low I/O buffer; handle route changes (speaker,
-  wired, Bluetooth), since latency differs per route.
+- `AVAudioSession` with a low I/O buffer. Speaker route only: the app must
+  hear its own click to calibrate, so headphones and Bluetooth are refused,
+  and there are no calibration fallbacks (see VISION.md).
 - SwiftData (or a small JSON store) for session summaries.
 
 ## Architecture

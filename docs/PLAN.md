@@ -113,11 +113,8 @@ Package: 110 tests passing on Linux (`swift test`, ~15 s).
 ### Known gaps
 - Nothing in `App/` or `AudioIO` has been compiled yet. First step on a Mac:
   `xcodegen generate`, build, fix compile errors.
-- Bluetooth calibration asks the user to hold an earbud to the mic, but the
-  Calibrate screen doesn't say so yet.
 - Leaving the Calibrate screen doesn't cancel the engine's calibration (audio
   runs on for up to ~7 s).
-- Tap-along calibration exists in the engine but has no UI.
 
 ### Changes from the plan made while building
 - **Onset detection** compares hop energy with energy 2–3 hops earlier (the
@@ -133,13 +130,14 @@ Package: 110 tests passing on Linux (`swift test`, ~15 s).
 - **AlignmentMatcher** gates widened (0.75 of a gap, σ 0.35) so uniformly late
   dense patterns align correctly.
 - **Host clock**: everything uses mach host ticks on Apple platforms.
-- The tap-along calibration absorbs the drummer's own bias (confirmed in tests);
-  see open question 1.
+- **Calibration (decided):** the app must hear its own click, so only the
+  built-in speaker with the built-in mic is supported. Headphones and Bluetooth
+  are refused. A failed calibration means retry or don't play: the tap-along
+  calibrator, the earbud loopback and the reported-latency estimates were
+  removed, and `start` throws if there's no valid calibration.
 
 ## Open questions (product)
-1. Tap-along calibration absorbs the drummer's own bias. Hide the rush/drag verdict for low-confidence calibrations?
-2. Bluetooth: badge as "less accurate", or discourage?
-3. Should a session cut short by an interruption be saved?
-4. Fading mode: auto-stop after silence (current plan) or loop?
-5. Tap-anywhere stop vs long-press, if sticks hit the phone.
-6. Is a tonal click sound acceptable to drummers?
+1. Should a session cut short by an interruption be saved?
+2. Fading mode: auto-stop after silence (current plan) or loop?
+3. Tap-anywhere stop vs long-press, if sticks hit the phone.
+4. Is a tonal click sound acceptable to drummers?

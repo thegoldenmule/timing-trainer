@@ -5,9 +5,10 @@ import AudioCore
 /// `AVAudioSession` behind `AudioSessionControlling`.
 ///
 /// Category `.playAndRecord` with `.defaultToSpeaker` (otherwise output goes to
-/// the earpiece) and `.allowBluetoothA2DP` (Bluetooth output, built-in mic).
-/// `.allowBluetooth` (HFP) is deliberately not set: it would move the mic to
-/// the headset over a narrowband, high-latency link. Mode `.measurement`
+/// the earpiece). No Bluetooth options: the app must hear its own click to
+/// calibrate, so output stays on the built-in speaker even with AirPods
+/// connected [verify on device]. Wired headphones still take the output; the
+/// engine then refuses to calibrate or play. Mode `.measurement`
 /// turns off AGC and voice processing, which smear transients.
 public final class AVAudioSessionController: AudioSessionControlling, @unchecked Sendable {
     public let events: AsyncStream<AudioSessionEvent>
@@ -43,7 +44,7 @@ public final class AVAudioSessionController: AudioSessionControlling, @unchecked
     public func configure(_ config: AudioSessionConfig) throws -> AudioRouteInfo {
         try session.setCategory(.playAndRecord,
                                 mode: config.measurementMode ? .measurement : .default,
-                                options: [.defaultToSpeaker, .allowBluetoothA2DP])
+                                options: [.defaultToSpeaker])
         try session.setPreferredSampleRate(config.preferredSampleRate)
         try session.setPreferredIOBufferDuration(config.preferredIOBufferDuration)
         try session.setActive(true)
