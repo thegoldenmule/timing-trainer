@@ -36,7 +36,17 @@ public struct CalibrationResult: Hashable, Sendable {
     }
 }
 
-public enum TestMode: String, Codable, Hashable, Sendable, CaseIterable { case standard, fading }
+public enum TestMode: String, Codable, Hashable, Sendable, CaseIterable {
+    case standard, fading
+
+    /// The TimingCore mode this maps to (Fading uses the default stages).
+    public var sessionMode: SessionMode {
+        switch self {
+        case .standard: return .standard
+        case .fading: return .defaultFading
+        }
+    }
+}
 
 public struct SessionConfig: Hashable, Sendable {
     public var bpm: Double
@@ -80,6 +90,17 @@ public struct LiveSession: Sendable {
         self.stageLabel = stageLabel
         self.feed = feed
     }
+
+    /// Builds a live session whose audibility and stage labels come from a
+    /// TimingCore `ClickSchedule` (its grid's origin is beat 0, after the count-in).
+    public init(schedule: ClickSchedule, startHostTime: UInt64, hostTicksPerSecond: Double,
+                outputLatencySamples: Double, feed: LiveHitFeed) {
+        self.init(grid: schedule.grid, startHostTime: startHostTime, hostTicksPerSecond: hostTicksPerSecond,
+                  outputLatencySamples: outputLatencySamples, countInBeats: schedule.countInBeats,
+                  isAudible: { schedule.isAudible(beat: $0) },
+                  stageLabel: { schedule.stageLabel(forBeat: $0) },
+                  feed: feed)
+    }
 }
 
 /// One scored hit for the live screen.
@@ -115,8 +136,7 @@ public enum EngineEvent: Hashable, Sendable {
 }
 
 public enum SessionOutcome: Sendable {
-    /// Placeholder: becomes `completed(SessionSummary)` once TimingCore defines
-    /// the summary type (Wave 3).
-    case completed(summaryID: String)
+    case completed(SessionSummary)
+    /// Fewer than the minimum matched hits (8); nothing is saved.
     case tooShort
 }
