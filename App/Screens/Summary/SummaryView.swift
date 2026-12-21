@@ -15,7 +15,7 @@ struct SummaryView: View {
     @State private var appeared = false
     @State private var showConfetti = false
 
-    private var isFading: Bool { SummaryText.isFading(summary.mode) }
+    private var isDropout: Bool { SummaryText.isDropout(summary.mode) }
 
     var body: some View {
         ZStack {
@@ -28,7 +28,7 @@ struct SummaryView: View {
                     consistency.entrance(2, appeared: appeared, animate: animates)
                     SessionStripView(summary: summary)
                         .entrance(3, appeared: appeared, animate: animates)
-                    if isFading {
+                    if isDropout {
                         VStack(spacing: 10) {
                             Eyebrow("BY STAGE")
                             StageBarsView(summary: summary)
@@ -181,7 +181,7 @@ private extension View {
 #Preview("Rushing") { SummaryView(summary: PreviewFixtures.rushing, onDone: {}) }
 #Preview("Dragging") { SummaryView(summary: PreviewFixtures.dragging, onDone: {}) }
 #Preview("Sparse") { SummaryView(summary: PreviewFixtures.sparse, onDone: {}) }
-#Preview("Fading") { SummaryView(summary: PreviewFixtures.fading, onDone: {}) }
+#Preview("Dropout") { SummaryView(summary: PreviewFixtures.dropout, onDone: {}) }
 #Preview("From history") {
-    NavigationStack { SummaryView(summary: PreviewFixtures.fading, animateIn: false) }
+    NavigationStack { SummaryView(summary: PreviewFixtures.dropout, animateIn: false) }
 }

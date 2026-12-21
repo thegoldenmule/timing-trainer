@@ -57,7 +57,7 @@ Speaker route only (headphones and Bluetooth are refused).
 | 3.2 | Constant +20 ms and −20 ms | Mean within ±2 ms of the offset | Sign convention, latency applied twice or not at all |
 | 3.3 | Click-only (nobody plays), speaker route, loud volume | 0 detections | Click bleed: `LoopbackAnalysis.assumedCancellationDb`, notch Q, mic choice |
 | 3.4 | Soft pad hits at playing distance (≤ 50 cm) | ≥ 95% recall | Detector thresholds; spectral-flux detector (plan step 13) |
-| 3.5 | Fading session, drummer drifts in the silence | Drift shows in the stage bars; no false misses | `AlignmentMatcher` parameters |
+| 3.5 | Dropout session, drummer drifts in the silence | Drift shows in the stage bars; no false misses | `AlignmentMatcher` parameters |
 | 3.6 | Visual pulse vs audible click (film at 240 fps) | Flash within ~10 ms of the sound on speaker and wired; BT noticeably better than uncompensated | `LiveSession.outputLatencySamples` (R minus reported input latency) |
 | 3.7 | Live dot latency | Dots appear ≤ ~60 ms after a hit (canceller adds 40 ms on speaker) | Poll interval, sink vs tap |
 

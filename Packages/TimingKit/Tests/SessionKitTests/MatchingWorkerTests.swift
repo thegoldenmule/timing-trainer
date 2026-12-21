@@ -82,11 +82,11 @@ final class MatchingWorkerTests: XCTestCase {
 
     func testTestModeMapping() {
         XCTAssertEqual(TestMode.standard.sessionMode, .standard)
-        XCTAssertEqual(TestMode.fading.sessionMode, .defaultFading)
+        XCTAssertEqual(TestMode.dropout.sessionMode, .defaultDropout)
     }
 
     func testLiveSessionFromSchedule() {
-        let t = makeTimeline(mode: .defaultFading)
+        let t = makeTimeline(mode: .defaultDropout)
         let live = LiveSession(schedule: t.clicks, startHostTime: 0, hostTicksPerSecond: 1e9,
                                outputLatencySamples: 0, feed: HitRingBuffer())
         XCTAssertEqual(live.countInBeats, 4)

@@ -4,7 +4,7 @@ import TimingCore
 /// Pure text and number helpers for the summary card and history list.
 /// No SwiftUI, so they can be typechecked off-device.
 enum SummaryText {
-    /// "DEC 21 · 120 BPM · FADING"
+    /// "DEC 21 · 120 BPM · DROPOUT"
     static func header(_ s: SessionSummary) -> String {
         "\(date(s.date)) · \(bpm(s.bpm)) BPM · \(mode(s.mode))"
     }
@@ -14,12 +14,12 @@ enum SummaryText {
     static func mode(_ mode: SessionMode) -> String {
         switch mode {
         case .standard: return "STANDARD"
-        case .fading: return "FADING"
+        case .dropout: return "DROPOUT"
         }
     }
 
-    static func isFading(_ mode: SessionMode) -> Bool {
-        if case .fading = mode { return true }
+    static func isDropout(_ mode: SessionMode) -> Bool {
+        if case .dropout = mode { return true }
         return false
     }
 
@@ -60,7 +60,7 @@ enum SummaryText {
         return String(format: "%d:%02d", total / 60, total % 60)
     }
 
-    /// Short stage label under each Fading bar: 1/4, 1/2, 1, 2, —.
+    /// Short stage label under each Dropout bar: 1/4, 1/2, 1, 2, —.
     static func stageShort(_ kind: StageKind) -> String {
         switch kind {
         case .quarters: return "1/4"
@@ -102,7 +102,7 @@ enum SummaryGeometry {
         return (start, end)
     }
 
-    /// Stage time ranges (s since beat 0) for shading the Fading strip.
+    /// Stage time ranges (s since beat 0) for shading the Dropout strip.
     static func stageSpans(_ s: SessionSummary) -> [(index: Int, start: Double, end: Double)] {
         let secondsPerBar = 60 / s.bpm * Double(s.timeSignature.beatsPerBar)
         return s.stages.filter(\.reached).map {

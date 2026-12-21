@@ -42,12 +42,12 @@ final class ExpectedTimelineTests: XCTestCase {
         XCTAssertEqual(tl.scoredRange(stopTime: grid.time(ofBeat: -2)), 0..<0)
     }
 
-    func testFadingEndOrdinal() {
-        let tl = timeline(PatternPresets.quarters, .fading24)
+    func testDropoutEndOrdinal() {
+        let tl = timeline(PatternPresets.quarters, .dropout24)
         XCTAssertEqual(tl.endOrdinal, 96)
         XCTAssertEqual(tl.scoredRange(stopTime: grid.time(ofBeat: 200)), 0..<96)
         XCTAssertEqual(tl.note(ordinal: 90).stageIndex, 4)
         XCTAssertFalse(tl.note(ordinal: 90).onClick)
-        XCTAssertEqual(timeline(PatternPresets.eighths, .fading24).endOrdinal, 192)
+        XCTAssertEqual(timeline(PatternPresets.eighths, .dropout24).endOrdinal, 192)
     }
 }

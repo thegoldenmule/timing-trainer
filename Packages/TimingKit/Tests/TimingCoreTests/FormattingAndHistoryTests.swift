@@ -14,7 +14,7 @@ final class OffsetFormatterTests: XCTestCase {
 
 final class SessionSummaryCodingTests: XCTestCase {
     func sample(date: Date = Date(timeIntervalSinceReferenceDate: 800_000_000), id: UUID = UUID()) -> SessionSummary {
-        let tl = makeTimeline(mode: .fading24)
+        let tl = makeTimeline(mode: .dropout24)
         let range = 0..<40
         let r = NearestMatcher().match(hits: hits(tl, range) { $0 == 7 ? nil : Double($0 % 5) - 2 }, timeline: tl, scoredRange: range)
         return Scorer.summarize(match: r, timeline: tl, meta: SessionMeta(id: id, date: date, durationSeconds: 22,

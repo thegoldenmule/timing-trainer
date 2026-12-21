@@ -21,6 +21,7 @@ public final class SimulatedSessionEngine: SessionEngine, @unchecked Sendable {
 
     private let clock: any SessionClock
     private let sleep: Sleeper
+    private let usesRealTime: Bool
     private let sampleRate: Double
     private let startDelaySeconds: Double
     private let calibrationLatencyMs: Double
@@ -37,6 +38,7 @@ public final class SimulatedSessionEngine: SessionEngine, @unchecked Sendable {
         let worker: MatchingWorker
         let mapping: SessionTimeMapping
         let task: Task<Void, Never>
+        var micTask: Task<Void, Never>? = nil
     }
 
     /// - Parameters:
@@ -53,6 +55,7 @@ public final class SimulatedSessionEngine: SessionEngine, @unchecked Sendable {
                 seed: UInt64 = 0x5EED) {
         _profile = profile
         self.clock = clock
+        usesRealTime = sleep == nil
         self.sleep = sleep ?? { seconds in
             guard seconds > 0 else { await Task.yield(); return }
             try? await Task.sleep(nanoseconds: UInt64(seconds * 1e9))
@@ -108,15 +111,27 @@ public final class SimulatedSessionEngine: SessionEngine, @unchecked Sendable {
         let worker = MatchingWorker(timeline: timeline, feed: feed,
                                     hostTime: { mapping.hostTime(forSample: $0) })
 
+        let hitLog = SimulatedHitLog()
         let task = Task.detached(priority: .userInitiated) { [clock, sleep, profile, seed, continuation] in
             await Self.perform(timeline: timeline, worker: worker, mapping: mapping, clock: clock,
-                               sleep: sleep, profile: profile, seed: seed)
+                               sleep: sleep, profile: profile, seed: seed, hitLog: hitLog)
             if !Task.isCancelled { continuation.yield(.finished) }
         }
-        lock.withLock { running = Running(worker: worker, mapping: mapping, task: task) }
+        // A synthetic mic signal for the waveform, only in real time (tests
+        // drive a manual clock through `sleep`, which this would disturb).
+        let meter = MicLevelMeter(sampleRate: sampleRate)
+        var micTask: Task<Void, Never>?
+        if usesRealTime {
+            micTask = Task.detached(priority: .utility) { [clock, seed] in
+                await Self.renderMic(meter: meter, hitLog: hitLog, mapping: mapping, clock: clock, seed: seed)
+            }
+        }
+        lock.withLock { running = Running(worker: worker, mapping: mapping, task: task, micTask: micTask) }
 
-        return LiveSession(schedule: schedule, startHostTime: start, hostTicksPerSecond: clock.ticksPerSecond,
-                           outputLatencySamples: 0, feed: feed)
+        var live = LiveSession(schedule: schedule, startHostTime: start, hostTicksPerSecond: clock.ticksPerSecond,
+                               outputLatencySamples: 0, feed: feed)
+        live.mic = meter
+        return live
     }
 
     public func stop() async -> SessionOutcome {
@@ -125,6 +140,7 @@ public final class SimulatedSessionEngine: SessionEngine, @unchecked Sendable {
             return running
         }) else { return .tooShort }
         run.task.cancel()
+        run.micTask?.cancel()
         let stopSample = run.mapping.sample(forHostTime: clock.now)
         return run.worker.finish(stopSample: stopSample, latencyMs: calibrationLatencyMs,
                                  audioRoute: currentRoute.displayName)
@@ -132,7 +148,8 @@ public final class SimulatedSessionEngine: SessionEngine, @unchecked Sendable {
 
     /// Plays one cycle of the pattern at a time, waiting until each hit's host time.
     private static func perform(timeline: ExpectedTimeline, worker: MatchingWorker, mapping: SessionTimeMapping,
-                                clock: any SessionClock, sleep: Sleeper, profile: PerformerProfile, seed: UInt64) async {
+                                clock: any SessionClock, sleep: Sleeper, profile: PerformerProfile, seed: UInt64,
+                                hitLog: SimulatedHitLog) async {
         let perCycle = max(1, timeline.notesPerCycle)
         let end = timeline.endOrdinal
         var first = 0
@@ -146,15 +163,39 @@ public final class SimulatedSessionEngine: SessionEngine, @unchecked Sendable {
             for hit in performance.hits {
                 await waitUntil(mapping.hostTime(forSample: hit.time), clock: clock, sleep: sleep)
                 if Task.isCancelled { return }
+                hitLog.add(hit.time)
                 worker.ingest([hit])
             }
             first = last
             cycle += 1
         }
-        // Fading: let the last note's window close before reporting the end.
+        // Dropout: let the last note's window close before reporting the end.
         if let end, !Task.isCancelled {
             let tail = timeline.time(ofOrdinal: end - 1) + 0.5 * timeline.gap(around: end - 1).next
             await waitUntil(mapping.hostTime(forSample: tail), clock: clock, sleep: sleep)
+        }
+    }
+
+    /// Fills the meter in real time: a low noise floor plus a sharp, decaying
+    /// burst at each simulated hit.
+    private static func renderMic(meter: MicLevelMeter, hitLog: SimulatedHitLog, mapping: SessionTimeMapping,
+                                  clock: any SessionClock, seed: UInt64) async {
+        var rng = SeededRNG(seed: seed &+ 0x5EED)
+        let dt = meter.bucketSeconds
+        var t = mapping.sample(forHostTime: clock.now) / mapping.sampleRate
+        while !Task.isCancelled {
+            try? await Task.sleep(nanoseconds: 16_000_000)
+            let now = mapping.sample(forHostTime: clock.now) / mapping.sampleRate
+            let hits = hitLog.recent().map { $0 / mapping.sampleRate }
+            while t + dt <= now {
+                var peak = Float(0.015 + 0.01 * abs(rng.nextGaussian()))
+                for h in hits where h <= t + dt && t - h < 0.3 {
+                    let age = max(0, t - h)
+                    peak = max(peak, Float(0.85 * exp(-age / 0.035)))
+                }
+                meter.appendBucket(peak)
+                t += dt
+            }
         }
     }
 
@@ -165,4 +206,15 @@ public final class SimulatedSessionEngine: SessionEngine, @unchecked Sendable {
             await sleep(Double(host - now) / clock.ticksPerSecond)
         }
     }
+}
+
+/// Times (session samples) of simulated hits, for the synthetic mic signal.
+final class SimulatedHitLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var times: [Double] = []
+
+    func add(_ t: Double) { lock.withLock { times.append(t); if times.count > 64 { times.removeFirst(times.count - 64) } } }
+
+    /// The last 64 hit times, in session samples.
+    func recent() -> [Double] { lock.withLock { times } }
 }

@@ -8,7 +8,7 @@ import TimingSimulation
 enum PreviewFixtures {
     static let sampleRate = 48_000.0
 
-    /// Plays `bars` of `pattern` (or the whole Fading run) with `profile` and scores it.
+    /// Plays `bars` of `pattern` (or the whole Dropout run) with `profile` and scores it.
     static func make(bpm: Double = 120,
                      mode: SessionMode = .standard,
                      bars: Int = 24,
@@ -24,7 +24,7 @@ enum PreviewFixtures {
         let pattern = PatternPresets.pattern(id: patternID) ?? PatternPresets.quarters
         let timeline = ExpectedTimeline(pattern: pattern, clicks: clicks)
 
-        // Fading runs to the end of its stages; Standard stops after `bars`.
+        // Dropout runs to the end of its stages; Standard stops after `bars`.
         let beatsPerBar = grid.timeSignature.beatsPerBar
         let stopBeat = clicks.endBeat ?? bars * beatsPerBar
         let stopTime = grid.time(ofBeat: Double(stopBeat))
@@ -63,23 +63,23 @@ enum PreviewFixtures {
              date: Date(timeIntervalSinceNow: -3600 * 80))
     }
 
-    /// Fading: solid with the click, starts dragging once it goes quiet.
-    static var fading: SessionSummary {
-        // Default Fading: 16 bars of click (64 beats), then sparse/silent. Drift from beat 40.
-        make(bpm: 110, mode: .defaultFading,
+    /// Dropout: solid with the click, starts dragging once it goes quiet.
+    static var dropout: SessionSummary {
+        // Default Dropout: 16 bars of click (64 beats), then sparse/silent. Drift from beat 40.
+        make(bpm: 110, mode: .defaultDropout,
              profile: PerformerProfile(biasMs: -3, jitterSdMs: 7, driftMsPerBeat: 0.9, driftStartBeat: 40,
                                        missProbability: 0.02),
              seed: 5, date: Date(timeIntervalSinceNow: -3600 * 2))
     }
 
-    static var all: [SessionSummary] { [fading, tight, rushing, dragging, sparse] }
+    static var all: [SessionSummary] { [dropout, tight, rushing, dragging, sparse] }
 
     /// A summary resembling what the fake engine just "played".
-    static func forPreviewEngine(bpm: Double, fading: Bool, beatsPlayed: Int, biasMs: Double, jitterMs: Double) -> SessionSummary {
+    static func forPreviewEngine(bpm: Double, dropout: Bool, beatsPlayed: Int, biasMs: Double, jitterMs: Double) -> SessionSummary {
         let bars = max(1, beatsPlayed / 4)
-        return make(bpm: bpm, mode: fading ? .defaultFading : .standard, bars: bars,
+        return make(bpm: bpm, mode: dropout ? .defaultDropout : .standard, bars: bars,
                     profile: PerformerProfile(biasMs: biasMs, jitterSdMs: jitterMs,
-                                              driftMsPerBeat: fading ? 0.6 : 0, driftStartBeat: 48,
+                                              driftMsPerBeat: dropout ? 0.6 : 0, driftStartBeat: 48,
                                               missProbability: 0.03),
                     seed: UInt64.random(in: 1...UInt64.max))
     }

@@ -37,13 +37,13 @@ public struct CalibrationResult: Hashable, Sendable {
 }
 
 public enum TestMode: String, Codable, Hashable, Sendable, CaseIterable {
-    case standard, fading
+    case standard, dropout
 
-    /// The TimingCore mode this maps to (Fading uses the default stages).
+    /// The TimingCore mode this maps to (Dropout uses the default stages).
     public var sessionMode: SessionMode {
         switch self {
         case .standard: return .standard
-        case .fading: return .defaultFading
+        case .dropout: return .defaultDropout
         }
     }
 }
@@ -71,12 +71,14 @@ public struct LiveSession: Sendable {
     /// Output latency in session samples (pulse should line up with what is heard).
     public let outputLatencySamples: Double
     public let countInBeats: Int
-    /// Which beats get an audible click (Fading mode silences some).
+    /// Which beats get an audible click (Dropout mode silences some).
     public let isAudible: @Sendable (Int) -> Bool
     /// Stage label per beat for the eyebrow, e.g. "STAGE 3 · WHOLE NOTES"; nil in Standard.
     public let stageLabel: @Sendable (Int) -> String?
     /// Single-consumer feed of scored hits for the live screen.
     public let feed: LiveHitFeed
+    /// Rolling mic levels for the live waveform (nil if the engine has none).
+    public var mic: MicLevelMeter?
 
     public init(grid: TempoGrid, startHostTime: UInt64, hostTicksPerSecond: Double, outputLatencySamples: Double,
                 countInBeats: Int, isAudible: @escaping @Sendable (Int) -> Bool,
@@ -130,7 +132,7 @@ public enum EngineEvent: Hashable, Sendable {
     case interrupted
     case routeChanged(AudioRouteDescription)
     case mediaServicesReset
-    /// Fading mode reached its end.
+    /// Dropout mode reached its end.
     case finished
     case failed(String)
 }

@@ -1,7 +1,7 @@
 import SessionKit
 import SwiftUI
 
-/// A circle that flashes on each click. In Fading mode, silent beats show only
+/// A circle that flashes on each click. In Dropout mode, silent beats show only
 /// a faint ghost outline where the beat is.
 struct BeatPulseView: View {
     let clock: BeatClock
@@ -30,7 +30,7 @@ struct BeatPulseView: View {
         guard clock.hasStarted(beat: beat) else { return }
 
         let phase = beat - beat.rounded(.down)
-        let intensity = exp(-phase * 7)            // 1 on the beat, fading through it
+        let intensity = exp(-phase * 7)            // 1 on the beat, dropout through it
         let accent = clock.isDownbeat(beat: beat)
 
         if clock.isAudible(beat: beat) {

@@ -72,7 +72,7 @@ public struct SessionSummary: Codable, Identifiable, Hashable, Sendable {
     public var positions: [PositionSummary]
     public var hits: [HitRecord]
 
-    /// Fading: first reached stage whose |mean| exceeds the verdict threshold or that lost the pulse.
+    /// Dropout: first reached stage whose |mean| exceeds the verdict threshold or that lost the pulse.
     public func driftStartStageIndex(thresholds: ScoringThresholds = .default) -> Int? {
         let beatMs = 60_000 / bpm
         let t = max(thresholds.verdictMinMs, thresholds.verdictBeatFraction * beatMs)

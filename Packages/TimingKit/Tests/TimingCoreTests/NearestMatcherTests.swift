@@ -93,7 +93,7 @@ final class NearestMatcherTests: XCTestCase {
     /// Documents the greedy failure the AlignmentMatcher must fix: drifting +5 ms per beat
     /// through 16 silent bars passes half a beat (250 ms at 120 bpm) and the offsets flip sign.
     func testGreedyFailsOnDriftInSilence() {
-        let tl = makeTimeline(mode: .fading(stages: [Stage(kind: .quarters, bars: 2), Stage(kind: .silence, bars: 16)]))
+        let tl = makeTimeline(mode: .dropout(stages: [Stage(kind: .quarters, bars: 2), Stage(kind: .silence, bars: 16)]))
         let range = 0..<72
         let r = matcher.match(hits: hits(tl, range) { n in n < 8 ? 0 : 5.0 * Double(n - 8) }, timeline: tl, scoredRange: range)
         let late = r.offsetsByOrdinal.filter { $0.key >= 8 }.sorted { $0.key < $1.key }.map(\.value)

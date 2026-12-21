@@ -102,10 +102,10 @@ public enum Scorer {
               abs(s.meanMs) <= t.tightMaxAbsMeanMs, s.sdMs <= t.tightMaxSdMs,
               Double(counts.missed) / Double(counts.expected) <= t.tightMaxMissRate,
               Double(counts.extra) / Double(counts.expected) <= t.tightMaxExtraRate else { return false }
-        if case .fading = mode {
+        if case .dropout = mode {
             for st in stages where st.reached {
                 if st.lostPulse { return false }
-                if let m = st.stats?.meanMs, abs(m) > t.tightFadingStageMaxAbsMeanMs { return false }
+                if let m = st.stats?.meanMs, abs(m) > t.tightDropoutStageMaxAbsMeanMs { return false }
             }
             guard stages.contains(where: { $0.kind == .silence && $0.reached }) else { return false }
         }

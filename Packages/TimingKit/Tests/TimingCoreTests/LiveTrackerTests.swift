@@ -33,21 +33,21 @@ final class LiveTrackerTests: XCTestCase {
     }
 
     func testFollowsDriftPastHalfABeatInSilence() {
-        let tl = makeTimeline(mode: .fading(stages: [Stage(kind: .quarters, bars: 2), Stage(kind: .silence, bars: 16)]))
+        let tl = makeTimeline(mode: .dropout(stages: [Stage(kind: .quarters, bars: 2), Stage(kind: .silence, bars: 16)]))
         let (_, out) = run(tl, hits(tl, 0..<72) { n in n < 8 ? 0 : 5.0 * Double(n - 8) })
         XCTAssertEqual(out.compactMap { $0?.ordinal }, Array(0..<72))
         XCTAssertEqual(out.last!!.offsetMs, 315, accuracy: 1e-6)
     }
 
-    func testStopsAtFadingEnd() {
-        let tl = makeTimeline(mode: .fading24)
+    func testStopsAtDropoutEnd() {
+        let tl = makeTimeline(mode: .dropout24)
         let (t, _) = run(tl, hits(tl, 0..<110) { _ in 0 })
         XCTAssertEqual(t.count, tl.endOrdinal!)
     }
 
     /// Live mean and the final AlignmentMatcher mean agree within 1 ms on clean data.
     func testLiveMeanMatchesFinal() {
-        let tl = makeTimeline(mode: .fading24)
+        let tl = makeTimeline(mode: .dropout24)
         let range = 0..<tl.endOrdinal!
         var rng = TestRNG(state: 8)
         let hs = hits(tl, range) { n in 5 + (n >= 32 ? 0.8 * Double(n - 32) : 0) + rng.gaussian(sd: 7) }

@@ -22,7 +22,7 @@ struct HistoryCard: View {
                 HStack(spacing: 10) {
                     Eyebrow("\(SummaryText.bpm(summary.bpm)) BPM")
                     Eyebrow(SummaryText.mode(summary.mode),
-                            color: SummaryText.isFading(summary.mode) ? Palette.teal : Palette.textSecondary)
+                            color: SummaryText.isDropout(summary.mode) ? Palette.teal : Palette.textSecondary)
                 }
                 Eyebrow(summary.verdict.title, color: meanColor.opacity(0.9))
             }

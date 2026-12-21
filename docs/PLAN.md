@@ -18,13 +18,15 @@ change.
 | Matching | `NearestMatcher` first (greedy, ±half-gap windows). `AlignmentMatcher` (monotonic Viterbi-style, tracks drift through silence) produces the final summary. `LiveTracker` gives instant per-hit offsets for the live screen; the summary may differ slightly from the last live value. |
 | Verdict | `T = max(8 ms, 1.5% of a beat)`. Rushing if mean < −T and significant; dragging if > +T; otherwise locked in; fewer than 8 matched hits = not enough data. |
 | Accuracy colors | `AccuracyBand` from \|offset\|: ≤10 ms on beat (green), ≤25 slightly off (amber), ≤50 off (orange), >50 way off (red). Constants in one struct, pure logic in TimingCore. |
-| Confetti (`isTight`) | ≥32 matched hits, ≥30 s, \|mean\| ≤ 5 ms, sd ≤ 12 ms, misses and extras ≤ 5% each; Fading also needs every reached stage \|mean\| ≤ 15 ms and the silence stage reached. Tunable constants. |
+| Confetti (`isTight`) | ≥32 matched hits, ≥30 s, \|mean\| ≤ 5 ms, sd ≤ 12 ms, misses and extras ≤ 5% each; Dropout also needs every reached stage \|mean\| ≤ 15 ms and the silence stage reached. Tunable constants. |
 | Persistence | One JSON file per session in Application Support (`HistoryStore` in TimingCore, Linux-testable). No SwiftData. Settings in UserDefaults; calibrations in a small JSON store. |
-| Fading default | quarters 4 bars → halves 4 → wholes 4 → every two bars 4 → silence until the user stops. Steps switch instantly; the click never fades in volume. No session ever ends on its own. |
+| Dropout default | quarters 4 bars → halves 4 → wholes 4 → every two bars 4 → silence until the user stops. Steps switch instantly; the click never fades in volume. No session ever ends on its own. |
 | Real-time audio | Input via `AVAudioSinkNode` (fallback `installTap`) copied into a lock-free SPSC ring (swift-atomics). Detection, mapping and matching run off the audio thread. |
 | Live UI feed | Matched hits go into a small lock-guarded `HitRingBuffer` that the Live screen drains each frame in a `TimelineView` + `Canvas`. Dots don't go through Observation. |
 | Click sound | (Approved by the user.) Short tonal burst (≈2.5 kHz + 5 kHz partial, ≤1 ms attack, ~25 ms decay) so the hit detector can notch it out on the speaker route. |
 | Stop | A Stop button on the Live screen. No tap-anywhere. |
+| Mode name | The step-down mode is called **Dropout** (was "Fading"). |
+| Live waveform | A basic scrolling waveform of the raw mic input on the Live screen, fed by `MicLevelMeter` (5 ms peak buckets) on `LiveSession.mic`. |
 
 ## Package: `Packages/TimingKit`
 
@@ -82,7 +84,7 @@ written here but can only be compiled on a Mac.
 ### Wave 2 — parallel (needs Wave 1)
 | Stream | Scope | Depends on |
 |---|---|---|
-| **E. Alignment + live tracking** | AlignmentMatcher, LiveTracker, full matching test suite (drift in silence, dense patterns, swing), end-to-end simulated Fading session | A |
+| **E. Alignment + live tracking** | AlignmentMatcher, LiveTracker, full matching test suite (drift in silence, dense patterns, swing), end-to-end simulated Dropout session | A |
 | **F. Session plumbing** | SessionKit: HitRingBuffer, MatchingWorker, SimulatedSessionEngine (driven by TimingSimulation + TimingCore) | A |
 | **G. Summary + History UI** | Summary card, StageBars, session strip, confetti gate, History list/detail/delete | A (SessionSummary), C |
 
@@ -139,5 +141,3 @@ Package: 110 tests passing on Linux (`swift test`, ~15 s).
 ## Open questions (product)
 1. A session cut short by an interruption (phone call, route change) is
    currently saved if it has at least 8 matched hits. Assumed yes; confirm.
-2. What should the "Fading" mode be called? (The click steps down; it doesn't
-   fade.)

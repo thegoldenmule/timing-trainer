@@ -1,7 +1,7 @@
 import SwiftUI
 import TimingCore
 
-/// Fading mode: one bar per stage. Bars grow up for late and down for early
+/// Dropout mode: one bar per stage. Bars grow up for late and down for early
 /// from a centre line, colored by accuracy. The first stage where the time
 /// started to drift is marked.
 struct StageBarsView: View {
@@ -117,7 +117,7 @@ private struct StageColumn: View {
 #Preview {
     ZStack {
         Palette.background.ignoresSafeArea()
-        StageBarsView(summary: PreviewFixtures.fading)
+        StageBarsView(summary: PreviewFixtures.dropout)
             .padding()
     }
 }

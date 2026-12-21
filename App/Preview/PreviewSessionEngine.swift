@@ -73,7 +73,7 @@ final class PreviewSessionEngine: SessionEngine, @unchecked Sendable {
         }
         guard hits >= 8, let config else { return .tooShort }
         // A scored summary resembling what was "played" (same tempo, mode, bias and jitter).
-        let summary = PreviewFixtures.forPreviewEngine(bpm: config.bpm, fading: config.mode == .fading,
+        let summary = PreviewFixtures.forPreviewEngine(bpm: config.bpm, dropout: config.mode == .dropout,
                                                        beatsPlayed: hits, biasMs: biasMs, jitterMs: jitterMs)
         return .completed(summary)
     }
@@ -86,21 +86,21 @@ final class PreviewSessionEngine: SessionEngine, @unchecked Sendable {
         let countInBeats = 4 * config.countInBars
         var grid = TempoGrid(bpm: config.bpm, sampleRate: sampleRate)
         grid.originSample = Int64((Double(countInBeats) * grid.samplesPerBeat).rounded())
-        let fading = config.mode == .fading
+        let dropout = config.mode == .dropout
         return LiveSession(
             grid: grid,
             startHostTime: HostClock.now + UInt64(0.3 * HostClock.ticksPerSecond),
             hostTicksPerSecond: HostClock.ticksPerSecond,
             outputLatencySamples: 0,
             countInBeats: countInBeats,
-            isAudible: { beat in fading ? PreviewFading.isAudible(beat: beat) : true },
-            stageLabel: { beat in fading ? PreviewFading.label(beat: beat) : nil },
+            isAudible: { beat in dropout ? PreviewDropout.isAudible(beat: beat) : true },
+            stageLabel: { beat in dropout ? PreviewDropout.label(beat: beat) : nil },
             feed: feed
         )
     }
 
     /// Pushes a fake hit near every beat, in real time. Calls `onFinished`
-    /// after the last Fading stage.
+    /// after the last Dropout stage.
     @discardableResult
     static func perform(live: LiveSession, mode: TestMode, feed: PreviewHitFeed,
                         biasMs: Double = -6, jitterMs: Double = 9,

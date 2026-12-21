@@ -1,8 +1,8 @@
 import SessionKit
 import SwiftUI
 
-/// The live session: beat pulse, timing strip, one big number, and a stop
-/// button. Sessions only end when the user taps Stop.
+/// The live session: beat pulse, mic waveform, timing strip, one big number,
+/// and a stop button. Sessions only end when the user taps Stop.
 struct LiveView: View {
     let live: LiveSession
     let mode: TestMode
@@ -32,6 +32,9 @@ struct LiveView: View {
             LiveStatusView(clock: clock, mode: mode)
             Spacer(minLength: 12)
             BeatPulseView(clock: clock)
+            Spacer(minLength: 12)
+            MicWaveformView(meter: live.mic)
+                .padding(.horizontal, 24)
             Spacer(minLength: 12)
             TimingStripView(reader: reader, clock: clock)
                 .padding(.horizontal, 24)
@@ -68,8 +71,8 @@ private struct StopButton: View {
     ZStack {
         Palette.background.ignoresSafeArea()
         let feed = PreviewHitFeed()
-        let live = PreviewSessionEngine.makeLiveSession(config: .init(bpm: 100, mode: .fading), feed: feed)
-        LiveView(live: live, mode: .fading) {}
-            .onAppear { PreviewSessionEngine.perform(live: live, mode: .fading, feed: feed) }
+        let live = PreviewSessionEngine.makeLiveSession(config: .init(bpm: 100, mode: .dropout), feed: feed)
+        LiveView(live: live, mode: .dropout) {}
+            .onAppear { PreviewSessionEngine.perform(live: live, mode: .dropout, feed: feed) }
     }
 }

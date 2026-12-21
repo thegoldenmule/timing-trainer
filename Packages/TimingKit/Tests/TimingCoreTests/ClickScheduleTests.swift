@@ -23,17 +23,17 @@ final class ClickScheduleTests: XCTestCase {
         }
     }
 
-    func testDefaultFadingSilenceRunsUntilStopped() {
-        let s = ClickSchedule(grid: grid, mode: .defaultFading)
+    func testDefaultDropoutSilenceRunsUntilStopped() {
+        let s = ClickSchedule(grid: grid, mode: .defaultDropout)
         XCTAssertNil(s.endBeat)
-        XCTAssertNil(StageMap(mode: .defaultFading).totalBars)
+        XCTAssertNil(StageMap(mode: .defaultDropout).totalBars)
         XCTAssertTrue(s.clicks(fromBeat: 64, toBeat: 10_000).isEmpty)   // silence forever
         XCTAssertEqual(s.stageLabel(forBeat: 5_000), "STAGE 5 · SILENCE")
         XCTAssertNil(ExpectedTimeline(pattern: PatternPresets.quarters, clicks: s).endOrdinal)
     }
 
-    func testFadingAudibleBeatsPerStage() {
-        let s = ClickSchedule(grid: grid, mode: .fading24)
+    func testDropoutAudibleBeatsPerStage() {
+        let s = ClickSchedule(grid: grid, mode: .dropout24)
         XCTAssertEqual(s.endBeat, 96)
         let clicks = s.clicks(fromBeat: 0, toBeat: 1000)
         var perStage = [Int](repeating: 0, count: 5)
@@ -49,7 +49,7 @@ final class ClickScheduleTests: XCTestCase {
     }
 
     func testStageMap() {
-        let m = StageMap(mode: .fading24)
+        let m = StageMap(mode: .dropout24)
         XCTAssertEqual(m.totalBars, 24)
         XCTAssertEqual(m.stageIndex(forBar: 0), 0)
         XCTAssertEqual(m.stageIndex(forBar: 4), 1)

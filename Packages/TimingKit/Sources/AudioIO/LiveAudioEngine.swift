@@ -128,9 +128,12 @@ public final class LiveAudioEngine: SessionEngine, @unchecked Sendable {
         let first = scheduler.tick(nowSample: 0, minLeadSamples: 0)
         io.schedule(first)
         pipeline.expectClicks(first)
+        // Raw mic input (polling thread, not real-time) for the live waveform.
+        let meter = MicLevelMeter(sampleRate: io.inputSampleRate)
+        pipeline.rawObserver = { block, _ in meter.push(block) }
         try io.startTransport(atHostTime: t0)
 
-        // Fading ends once the last note's window has closed.
+        // Dropout ends once the last note's window has closed.
         var endSample: Double?
         if let end = timeline.endOrdinal, end > 0 {
             endSample = timeline.time(ofOrdinal: end - 1) + 0.5 * timeline.gap(around: end - 1).next + 0.1 * sr
@@ -142,8 +145,10 @@ public final class LiveAudioEngine: SessionEngine, @unchecked Sendable {
         // The pulse should line up with what is heard: approximate the output
         // part of the round trip as R minus the (reliable) reported input latency.
         let outputLatency = max(0, record.residualSeconds - r.reportedInputLatency) * sr
-        return LiveSession(schedule: schedule, startHostTime: t0, hostTicksPerSecond: clock.ticksPerSecond,
-                           outputLatencySamples: outputLatency, feed: feed)
+        var live = LiveSession(schedule: schedule, startHostTime: t0, hostTicksPerSecond: clock.ticksPerSecond,
+                               outputLatencySamples: outputLatency, feed: feed)
+        live.mic = meter
+        return live
     }
 
     public func stop() async -> SessionOutcome {

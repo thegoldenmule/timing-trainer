@@ -25,10 +25,10 @@ final class SimulatedSessionEngineTests: XCTestCase {
         XCTAssertTrue(engine.isCalibrated)
     }
 
-    func testFadingSessionRunsUntilStoppedAndScores() async throws {
+    func testDropoutSessionRunsUntilStoppedAndScores() async throws {
         let profile = PerformerProfile(biasMs: 4, jitterSdMs: 3)
         let (engine, _) = fastEngine(profile: profile)
-        let live = try await engine.start(SessionConfig(bpm: 120, mode: .fading))
+        let live = try await engine.start(SessionConfig(bpm: 120, mode: .dropout))
         XCTAssertEqual(live.countInBeats, 4)
         XCTAssertEqual(live.stageLabel(70), "STAGE 5 · SILENCE")
         XCTAssertEqual(live.stageLabel(400), "STAGE 5 · SILENCE")   // silence never ends on its own
@@ -41,7 +41,7 @@ final class SimulatedSessionEngineTests: XCTestCase {
         XCTAssertEqual(s.overall!.meanMs, 4, accuracy: 1.5)
         XCTAssertEqual(s.stages.count, 5)
         XCTAssertTrue(s.stages.allSatisfy(\.reached))
-        XCTAssertEqual(s.mode, .defaultFading)
+        XCTAssertEqual(s.mode, .defaultDropout)
     }
 
     func testStandardSessionStopMidway() async throws {

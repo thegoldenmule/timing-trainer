@@ -58,7 +58,7 @@ final class AlignmentMatcherTests: XCTestCase {
 
     /// +5 ms per beat through 8 silent bars at 120 bpm: no misses, offsets rise smoothly to ~+160 ms.
     func testFollowsDriftThroughEightSilentBars() {
-        let tl = makeTimeline(mode: .fading(stages: [Stage(kind: .quarters, bars: 2), Stage(kind: .silence, bars: 8)]))
+        let tl = makeTimeline(mode: .dropout(stages: [Stage(kind: .quarters, bars: 2), Stage(kind: .silence, bars: 8)]))
         let range = 0..<40
         let r = matcher.match(hits: hits(tl, range) { n in n < 8 ? 0 : 5.0 * Double(n - 8) }, timeline: tl, scoredRange: range)
         XCTAssertTrue(r.missedOrdinals.isEmpty)
@@ -72,7 +72,7 @@ final class AlignmentMatcherTests: XCTestCase {
     /// 16 silent bars take the drift past half a beat (~+320 ms): alignment keeps following
     /// (greedy would wrap, see NearestMatcherTests) and the scorer marks the stage lostPulse.
     func testFollowsDriftPastHalfABeatAndMarksLostPulse() {
-        let tl = makeTimeline(mode: .fading(stages: [Stage(kind: .quarters, bars: 2), Stage(kind: .silence, bars: 16)]))
+        let tl = makeTimeline(mode: .dropout(stages: [Stage(kind: .quarters, bars: 2), Stage(kind: .silence, bars: 16)]))
         let range = 0..<72
         let r = matcher.match(hits: hits(tl, range) { n in n < 8 ? 0 : 5.0 * Double(n - 8) }, timeline: tl, scoredRange: range)
         XCTAssertTrue(r.missedOrdinals.isEmpty)
@@ -88,7 +88,7 @@ final class AlignmentMatcherTests: XCTestCase {
 
     /// Drummer settles at 122 bpm while the grid is 120 in silence: ≈ −8.2 ms per beat.
     func testTempoDriftInSilenceRecoversSlope() {
-        let tl = makeTimeline(mode: .fading(stages: [Stage(kind: .quarters, bars: 2), Stage(kind: .silence, bars: 8)]))
+        let tl = makeTimeline(mode: .dropout(stages: [Stage(kind: .quarters, bars: 2), Stage(kind: .silence, bars: 8)]))
         let range = 0..<40
         let perBeat = 60_000 / 122.0 - 500
         let r = matcher.match(hits: hits(tl, range) { n in n < 8 ? 0 : perBeat * Double(n - 7) }, timeline: tl, scoredRange: range)
@@ -106,7 +106,7 @@ final class AlignmentMatcherTests: XCTestCase {
     }
 
     func testSkippedBeatInSilenceIsOneMiss() {
-        let tl = makeTimeline(mode: .fading(stages: [Stage(kind: .quarters, bars: 2), Stage(kind: .silence, bars: 4)]))
+        let tl = makeTimeline(mode: .dropout(stages: [Stage(kind: .quarters, bars: 2), Stage(kind: .silence, bars: 4)]))
         let r = matcher.match(hits: hits(tl, 0..<24) { $0 == 15 ? nil : 10 }, timeline: tl, scoredRange: 0..<24)
         XCTAssertEqual(r.missedOrdinals, [15])
         XCTAssertTrue(r.offsetsByOrdinal.values.allSatisfy { abs($0 - 10) < 1e-6 })
@@ -173,10 +173,10 @@ final class AlignmentMatcherTests: XCTestCase {
         XCTAssertEqual(one.missedOrdinals, [4, 5, 6, 7])
     }
 
-    /// The default Fading session end to end: small bias and jitter, slow drift once the click
+    /// The default Dropout session end to end: small bias and jitter, slow drift once the click
     /// thins out, a few misses and double triggers.
-    func testDefaultFadingSessionEndToEnd() {
-        let tl = makeTimeline(mode: .fading24)
+    func testDefaultDropoutSessionEndToEnd() {
+        let tl = makeTimeline(mode: .dropout24)
         let range = 0..<tl.endOrdinal!
         XCTAssertEqual(range.count, 96)
         var rng = TestRNG(state: 21)

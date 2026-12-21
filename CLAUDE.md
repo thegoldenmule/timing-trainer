@@ -53,7 +53,7 @@ scope.
 Keep these as separate, testable pieces:
 
 1. **Clock / metronome:** schedules clicks; knows which beats are audible
-   (Fading click mode only changes this).
+   (Dropout mode only changes this).
 2. **Expected timeline:** produces the expected hit times from tempo and
    pattern. v1 is "one note per beat", but later it must handle any pattern
    (swing, triplets, grooves with rests). Never hard-code "hits land on

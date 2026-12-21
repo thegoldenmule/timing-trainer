@@ -72,8 +72,8 @@ final class ScoringTests: XCTestCase {
         XCTAssertEqual(s.consistencyScore, 100)
     }
 
-    func testFadingStagesAndDriftStart() {
-        let tl = makeTimeline(mode: .fading24)
+    func testDropoutStagesAndDriftStart() {
+        let tl = makeTimeline(mode: .dropout24)
         let range = tl.scoredRange(stopTime: tl.grid.time(ofBeat: 500))
         XCTAssertEqual(range, 0..<96)
         // On time while clicked, then drifting +2 ms per beat once clicks thin out at bar 8 (wholes).
@@ -90,8 +90,8 @@ final class ScoringTests: XCTestCase {
         XCTAssertFalse(s.hits.first { $0.stage == 4 }!.onClick)
     }
 
-    func testFadingStoppedEarlyMarksUnreachedStages() {
-        let tl = makeTimeline(mode: .fading24)
+    func testDropoutStoppedEarlyMarksUnreachedStages() {
+        let tl = makeTimeline(mode: .dropout24)
         let range = tl.scoredRange(stopTime: tl.grid.time(ofBeat: 20.5))
         let s = summarize(tl, range, duration: 12) { _ in 0 }
         XCTAssertEqual(s.stages.map(\.reached), [true, true, false, false, false])
@@ -99,7 +99,7 @@ final class ScoringTests: XCTestCase {
     }
 
     func testLostPulseWhenOffsetsNearHalfABeat() {
-        let tl = makeTimeline(mode: .fading(stages: [Stage(kind: .quarters, bars: 2), Stage(kind: .silence, bars: 4)]))
+        let tl = makeTimeline(mode: .dropout(stages: [Stage(kind: .quarters, bars: 2), Stage(kind: .silence, bars: 4)]))
         let s = summarize(tl, 0..<24, duration: 12) { n in n < 8 ? 0 : 15.0 * Double(n - 8) }
         XCTAssertFalse(s.stages[0].lostPulse)
         XCTAssertTrue(s.stages[1].lostPulse)

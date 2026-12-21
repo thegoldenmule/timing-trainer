@@ -47,7 +47,7 @@ struct LiveStatusView: View {
     private var verdictThresholdMs: Double { max(8, clock.beatMs * 0.015) }
 
     private func eyebrow(beat: Double, mean: Double?) -> String {
-        if mode == .fading, let stage = clock.live.stageLabel(Int(beat.rounded(.down))) {
+        if mode == .dropout, let stage = clock.live.stageLabel(Int(beat.rounded(.down))) {
             return stage
         }
         guard let mean else { return "LISTENING" }

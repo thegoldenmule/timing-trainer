@@ -55,11 +55,11 @@ Commit and push once it builds.
 The simulator uses `SimulatedSessionEngine` (a simulated drummer), so every
 screen works without audio hardware. Check each flow:
 
-1. Home: drag the tempo, switch Standard / Fading, Start.
+1. Home: drag the tempo, switch Standard / Dropout, Start.
 2. Calibrate: 12 pulses, then a checkmark.
-3. Live: count-in, beat pulse, dots on the strip, running number. Fading
+3. Live: count-in, beat pulse, mic waveform scrolling with each hit, dots on the strip, running number. Dropout
    steps down to silence and keeps going until **Stop** is tapped.
-4. Summary: count-up, verdict, strip, stage bars (Fading), confetti only for
+4. Summary: count-up, verdict, strip, stage bars (Dropout), confetti only for
    a tight session.
 5. History: the session is listed; tap opens it; long-press deletes.
 

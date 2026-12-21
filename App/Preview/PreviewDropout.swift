@@ -3,7 +3,7 @@ import Foundation
 /// The default step-down stages from docs/PLAN.md, for the fake engine only.
 /// The last stage (silence) runs until the user stops.
 /// The real schedule comes from TimingCore's `ClickSchedule`.
-enum PreviewFading {
+enum PreviewDropout {
     struct Stage {
         let name: String
         let bars: Int

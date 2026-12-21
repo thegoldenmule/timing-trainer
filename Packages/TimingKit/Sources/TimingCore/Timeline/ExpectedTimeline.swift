@@ -83,7 +83,7 @@ public struct ExpectedTimeline: Sendable {
         return out
     }
 
-    /// One past the last ordinal before the mode's own end (Fading); nil for Standard.
+    /// One past the last ordinal before the mode's own end (Dropout); nil for Standard.
     public var endOrdinal: Int? {
         guard let endBeat = clicks.endBeat else { return nil }
         let endTime = grid.time(ofBeat: Double(endBeat))

@@ -16,7 +16,7 @@ public struct ScoringThresholds: Codable, Hashable, Sendable {
     public var tightMaxSdMs: Double = 12
     public var tightMaxMissRate: Double = 0.05
     public var tightMaxExtraRate: Double = 0.05
-    public var tightFadingStageMaxAbsMeanMs: Double = 15
+    public var tightDropoutStageMaxAbsMeanMs: Double = 15
 
     /// A stage "lost the pulse" when a matched offset reaches this fraction of the local gap,
     /// or more than `lostPulseMissRate` of its notes were missed.

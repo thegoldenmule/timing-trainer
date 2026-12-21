@@ -1,7 +1,7 @@
 import SessionKit
 import SwiftUI
 
-/// Two-option capsule: STANDARD / FADING.
+/// Two-option capsule: STANDARD / DROPOUT.
 struct ModeSwitch: View {
     @Binding var mode: TestMode
     @Namespace private var selection
@@ -48,14 +48,14 @@ extension TestMode {
     var title: String {
         switch self {
         case .standard: "STANDARD"
-        case .fading: "FADING"
+        case .dropout: "DROPOUT"
         }
     }
 
     var accessibilityName: String {
         switch self {
         case .standard: "Standard test"
-        case .fading: "Fading click test"
+        case .dropout: "Dropout test"
         }
     }
 }

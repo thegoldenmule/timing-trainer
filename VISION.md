@@ -76,7 +76,7 @@ click out of what the mic hears.
 ### Standard
 Fixed tempo set at the start. The click plays every beat for the whole test.
 
-### Fading click
+### Dropout
 Tests your internal clock. The click steps down in rate while you keep
 playing quarter notes. Each step switches straight to the next rate; the
 click never fades in volume:
@@ -140,15 +140,17 @@ about 45% opacity.
 ### Key screens
 
 1. **Home:** a big tempo number (drag or scroll to change), a two-option mode
-   switch (Standard / Fading), a big glowing Start button, and a small history
+   switch (Standard / Dropout), a big glowing Start button, and a small history
    icon. Nothing else.
 2. **Calibrate:** a single pulsing circle while the app listens to its own
    clicks, then a checkmark. Happens automatically when needed.
 3. **Live session:**
-   - A beat pulse in the center that flashes on each click (and fades out
-     with the click in Fading mode, leaving a faint ghost where the beat is).
+   - A beat pulse in the center that flashes on each click. On beats with no
+     click in Dropout mode it shows only a faint ghost where the beat is.
+   - A basic scrolling waveform of the mic input (the last few seconds), so
+     you can see what the app hears, your hits and the click included.
    - A horizontal timing strip: the center line is "on the beat" and each hit
-     drops a dot left (early) or right (late), colored by accuracy, fading
+     drops a dot left (early) or right (late), colored by accuracy, fading out
      over a few seconds so you see the recent spread.
    - One big running number: the current average offset (`−8 ms`).
    - A Stop button ends the session. (A stick hitting the screen won't
@@ -156,7 +158,7 @@ about 45% opacity.
 4. **Summary card:** in the Wrapped style. The headline number counts up
    (average offset), with one word under it (`RUSHING` / `DRAGGING` /
    `LOCKED IN`), a consistency score, and the timing strip for the whole
-   session. For Fading mode, one small bar per stage shows where the drift
+   session. For Dropout mode, one small bar per stage shows where the drift
    began. Confetti only for a genuinely tight session, so it still means
    something.
 5. **History:** a scrolling list of compact cards (date, tempo, mode, the big
@@ -196,7 +198,7 @@ though most notes don't coincide with a click.
   having to pick it.
 - **Build implication now:** keep "expected hit times" as their own piece (a
   pattern-driven timeline) separate from hit detection and matching. v1 is
-  just the pattern "one note per beat", and the Fading click mode only changes
+  just the pattern "one note per beat", and the Dropout mode only changes
   which beats get a click, not what is expected from the drummer.
 
 ## Out of scope (for now)
@@ -226,4 +228,4 @@ though most notes don't coincide with a click.
 4. Matching hits to beats and computing offsets
 5. Live session screen + summary screen
 6. History list
-7. Fading click mode
+7. Dropout mode

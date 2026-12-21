@@ -27,21 +27,21 @@ public struct Stage: Codable, Hashable, Sendable {
 
 public enum SessionMode: Codable, Hashable, Sendable {
     case standard
-    case fading(stages: [Stage])
+    case dropout(stages: [Stage])
 
     /// quarters 4 → halves 4 → wholes 4 → every two bars 4 → silence until the
     /// user stops. The click steps straight from one rate to the next (no
     /// volume fade), and like every session it only ends when the user stops it.
-    public static let defaultFadingStages: [Stage] = [
+    public static let defaultDropoutStages: [Stage] = [
         Stage(kind: .quarters, bars: 4), Stage(kind: .halves, bars: 4), Stage(kind: .wholes, bars: 4),
         Stage(kind: .everyTwoBars, bars: 4), Stage(kind: .silence, bars: nil),
     ]
-    public static let defaultFading = SessionMode.fading(stages: defaultFadingStages)
+    public static let defaultDropout = SessionMode.dropout(stages: defaultDropoutStages)
 
     public var stages: [Stage] {
         switch self {
         case .standard: return [Stage(kind: .continuous, bars: nil)]
-        case .fading(let s): return s
+        case .dropout(let s): return s
         }
     }
 }

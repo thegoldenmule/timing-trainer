@@ -3,7 +3,7 @@ import TimingCore
 
 /// The whole session as a scatter: time left to right, offset up (late) and
 /// down (early), each hit colored by accuracy. Misses sit on the centre line as
-/// hollow rings; extra hits are small dim ticks along the top. Fading stages
+/// hollow rings; extra hits are small dim ticks along the top. Dropout stages
 /// are shaded in alternating bands.
 struct SessionStripView: View {
     let summary: SessionSummary
@@ -12,7 +12,7 @@ struct SessionStripView: View {
     var body: some View {
         let range = SummaryGeometry.stripRange(summary.hits)
         let span = SummaryGeometry.timeSpan(summary)
-        let stageSpans = SummaryText.isFading(summary.mode) ? SummaryGeometry.stageSpans(summary) : []
+        let stageSpans = SummaryText.isDropout(summary.mode) ? SummaryGeometry.stageSpans(summary) : []
 
         Canvas { context, size in
             let w = size.width
@@ -29,7 +29,7 @@ struct SessionStripView: View {
             let card = Path(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 16)
             context.fill(card, with: .color(Palette.surface))
 
-            // Fading stage bands.
+            // Dropout stage bands.
             context.drawLayer { layer in
                 layer.clip(to: card)
                 for s in stageSpans where s.index % 2 == 1 {
@@ -90,7 +90,7 @@ struct SessionStripView: View {
         Palette.background.ignoresSafeArea()
         VStack(spacing: 20) {
             SessionStripView(summary: PreviewFixtures.rushing)
-            SessionStripView(summary: PreviewFixtures.fading)
+            SessionStripView(summary: PreviewFixtures.dropout)
         }
         .padding()
     }

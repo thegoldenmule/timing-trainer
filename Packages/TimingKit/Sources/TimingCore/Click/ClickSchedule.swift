@@ -18,7 +18,7 @@ public struct ClickSchedule: Hashable, Sendable {
     /// First click beat (negative: the count-in).
     public var firstBeat: Int { -countInBeats }
 
-    /// One past the last scored beat when the mode ends by itself (Fading); nil for Standard.
+    /// One past the last scored beat when the mode ends by itself (Dropout); nil for Standard.
     public var endBeat: Int? { stageMap.totalBars.map { $0 * beatsPerBar } }
 
     public func bar(ofBeat beat: Int) -> Int { floorDiv(beat, beatsPerBar) }
@@ -46,7 +46,7 @@ public struct ClickSchedule: Hashable, Sendable {
 
     /// Eyebrow label for the live screen, e.g. "STAGE 3 · WHOLE NOTES"; nil in Standard mode and the count-in.
     public func stageLabel(forBeat beat: Int) -> String? {
-        guard case .fading = mode, let i = stageIndex(forBeat: beat) else { return nil }
+        guard case .dropout = mode, let i = stageIndex(forBeat: beat) else { return nil }
         return "STAGE \(i + 1) · \(stageMap.stages[i].kind.displayName)"
     }
 
