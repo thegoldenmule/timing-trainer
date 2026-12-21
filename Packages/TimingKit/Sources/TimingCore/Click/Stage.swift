@@ -29,10 +29,12 @@ public enum SessionMode: Codable, Hashable, Sendable {
     case standard
     case fading(stages: [Stage])
 
-    /// quarters 4 → halves 4 → wholes 4 → every two bars 4 → silence 8, then auto-stop.
+    /// quarters 4 → halves 4 → wholes 4 → every two bars 4 → silence until the
+    /// user stops. The click steps straight from one rate to the next (no
+    /// volume fade), and like every session it only ends when the user stops it.
     public static let defaultFadingStages: [Stage] = [
         Stage(kind: .quarters, bars: 4), Stage(kind: .halves, bars: 4), Stage(kind: .wholes, bars: 4),
-        Stage(kind: .everyTwoBars, bars: 4), Stage(kind: .silence, bars: 8),
+        Stage(kind: .everyTwoBars, bars: 4), Stage(kind: .silence, bars: nil),
     ]
     public static let defaultFading = SessionMode.fading(stages: defaultFadingStages)
 

@@ -20,11 +20,11 @@ change.
 | Accuracy colors | `AccuracyBand` from \|offset\|: ≤10 ms on beat (green), ≤25 slightly off (amber), ≤50 off (orange), >50 way off (red). Constants in one struct, pure logic in TimingCore. |
 | Confetti (`isTight`) | ≥32 matched hits, ≥30 s, \|mean\| ≤ 5 ms, sd ≤ 12 ms, misses and extras ≤ 5% each; Fading also needs every reached stage \|mean\| ≤ 15 ms and the silence stage reached. Tunable constants. |
 | Persistence | One JSON file per session in Application Support (`HistoryStore` in TimingCore, Linux-testable). No SwiftData. Settings in UserDefaults; calibrations in a small JSON store. |
-| Fading default | quarters 4 bars → halves 4 → wholes 4 → every two bars 4 → silence 8, then auto-stop. |
+| Fading default | quarters 4 bars → halves 4 → wholes 4 → every two bars 4 → silence until the user stops. Steps switch instantly; the click never fades in volume. No session ever ends on its own. |
 | Real-time audio | Input via `AVAudioSinkNode` (fallback `installTap`) copied into a lock-free SPSC ring (swift-atomics). Detection, mapping and matching run off the audio thread. |
 | Live UI feed | Matched hits go into a small lock-guarded `HitRingBuffer` that the Live screen drains each frame in a `TimelineView` + `Canvas`. Dots don't go through Observation. |
-| Click sound | Short tonal burst (≈2.5 kHz + 5 kHz partial, ≤1 ms attack, ~25 ms decay) so the hit detector can notch it out on the speaker route. |
-| Stop gesture | Tap anywhere (plus an × for VoiceOver). Revisit if sticks trigger it. |
+| Click sound | (Approved by the user.) Short tonal burst (≈2.5 kHz + 5 kHz partial, ≤1 ms attack, ~25 ms decay) so the hit detector can notch it out on the speaker route. |
+| Stop | A Stop button on the Live screen. No tap-anywhere. |
 
 ## Package: `Packages/TimingKit`
 
@@ -137,7 +137,7 @@ Package: 110 tests passing on Linux (`swift test`, ~15 s).
   removed, and `start` throws if there's no valid calibration.
 
 ## Open questions (product)
-1. Should a session cut short by an interruption be saved?
-2. Fading mode: auto-stop after silence (current plan) or loop?
-3. Tap-anywhere stop vs long-press, if sticks hit the phone.
-4. Is a tonal click sound acceptable to drummers?
+1. A session cut short by an interruption (phone call, route change) is
+   currently saved if it has at least 8 matched hits. Assumed yes; confirm.
+2. What should the "Fading" mode be called? (The click steps down; it doesn't
+   fade.)

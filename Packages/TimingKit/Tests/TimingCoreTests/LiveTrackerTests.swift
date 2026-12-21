@@ -40,14 +40,14 @@ final class LiveTrackerTests: XCTestCase {
     }
 
     func testStopsAtFadingEnd() {
-        let tl = makeTimeline(mode: .defaultFading)
+        let tl = makeTimeline(mode: .fading24)
         let (t, _) = run(tl, hits(tl, 0..<110) { _ in 0 })
         XCTAssertEqual(t.count, tl.endOrdinal!)
     }
 
     /// Live mean and the final AlignmentMatcher mean agree within 1 ms on clean data.
     func testLiveMeanMatchesFinal() {
-        let tl = makeTimeline(mode: .defaultFading)
+        let tl = makeTimeline(mode: .fading24)
         let range = 0..<tl.endOrdinal!
         var rng = TestRNG(state: 8)
         let hs = hits(tl, range) { n in 5 + (n >= 32 ? 0.8 * Double(n - 32) : 0) + rng.gaussian(sd: 7) }

@@ -73,7 +73,7 @@ final class ScoringTests: XCTestCase {
     }
 
     func testFadingStagesAndDriftStart() {
-        let tl = makeTimeline(mode: .defaultFading)
+        let tl = makeTimeline(mode: .fading24)
         let range = tl.scoredRange(stopTime: tl.grid.time(ofBeat: 500))
         XCTAssertEqual(range, 0..<96)
         // On time while clicked, then drifting +2 ms per beat once clicks thin out at bar 8 (wholes).
@@ -91,7 +91,7 @@ final class ScoringTests: XCTestCase {
     }
 
     func testFadingStoppedEarlyMarksUnreachedStages() {
-        let tl = makeTimeline(mode: .defaultFading)
+        let tl = makeTimeline(mode: .fading24)
         let range = tl.scoredRange(stopTime: tl.grid.time(ofBeat: 20.5))
         let s = summarize(tl, range, duration: 12) { _ in 0 }
         XCTAssertEqual(s.stages.map(\.reached), [true, true, false, false, false])

@@ -1,6 +1,7 @@
 import Foundation
 
-/// The default Fading click stages from docs/PLAN.md, for the fake engine only.
+/// The default step-down stages from docs/PLAN.md, for the fake engine only.
+/// The last stage (silence) runs until the user stops.
 /// The real schedule comes from TimingCore's `ClickSchedule`.
 enum PreviewFading {
     struct Stage {
@@ -17,9 +18,8 @@ enum PreviewFading {
         Stage(name: "SILENCE", bars: 8) { _, _ in false },
     ]
 
-    static var totalBars: Int { stages.reduce(0) { $0 + $1.bars } }
-
-    /// (stage index, bar within stage) for a bar, or nil past the end.
+    /// (stage index, bar within stage) for a bar. Past the listed bars, the
+    /// last stage continues.
     static func locate(bar: Int) -> (Int, Int)? {
         guard bar >= 0 else { return nil }
         var start = 0
@@ -27,7 +27,8 @@ enum PreviewFading {
             if bar < start + stage.bars { return (i, bar - start) }
             start += stage.bars
         }
-        return nil
+        let last = stages.count - 1
+        return (last, bar - (start - stages[last].bars))
     }
 
     static func isAudible(beat: Int, beatsPerBar: Int = 4) -> Bool {

@@ -77,7 +77,7 @@ final class SessionController {
         phase = .home
     }
 
-    /// Tap anywhere / stop button during a live session.
+    /// The Stop button during a live session.
     func stop() async {
         guard phase == .live, !isStopping else { return }
         isStopping = true

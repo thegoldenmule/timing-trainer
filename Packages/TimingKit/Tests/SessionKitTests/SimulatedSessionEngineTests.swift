@@ -25,25 +25,23 @@ final class SimulatedSessionEngineTests: XCTestCase {
         XCTAssertTrue(engine.isCalibrated)
     }
 
-    func testFadingSessionRunsToFinishedAndScores() async throws {
+    func testFadingSessionRunsUntilStoppedAndScores() async throws {
         let profile = PerformerProfile(biasMs: 4, jitterSdMs: 3)
         let (engine, _) = fastEngine(profile: profile)
-        var events = engine.events.makeAsyncIterator()
         let live = try await engine.start(SessionConfig(bpm: 120, mode: .fading))
         XCTAssertEqual(live.countInBeats, 4)
         XCTAssertEqual(live.stageLabel(70), "STAGE 5 · SILENCE")
+        XCTAssertEqual(live.stageLabel(400), "STAGE 5 · SILENCE")   // silence never ends on its own
 
-        let event = await events.next()
-        XCTAssertEqual(event, .finished)
+        // Play well into the silence (30 bars = 120 beats), then stop.
+        while live.feed.hitCount < 120 { try await Task.sleep(nanoseconds: 200_000) }
         guard case .completed(let s) = await engine.stop() else { return XCTFail("expected summary") }
-        XCTAssertEqual(s.counts.expected, 96)          // 24 bars of quarters
-        XCTAssertEqual(s.counts.matched, 96)
+        XCTAssertGreaterThanOrEqual(s.counts.matched, 118)
+        XCTAssertLessThanOrEqual(s.counts.expected - s.counts.matched, 2)
         XCTAssertEqual(s.overall!.meanMs, 4, accuracy: 1.5)
         XCTAssertEqual(s.stages.count, 5)
         XCTAssertTrue(s.stages.allSatisfy(\.reached))
         XCTAssertEqual(s.mode, .defaultFading)
-        // Live feed saw every hit.
-        XCTAssertEqual(live.feed.hitCount, 96)
     }
 
     func testStandardSessionStopMidway() async throws {

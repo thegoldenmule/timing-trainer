@@ -67,20 +67,25 @@ Shown when a test ends and saved to history:
 
 ## Test modes
 
-Every test starts with a one-bar count-in of clicks that isn't scored.
+Every test starts with a one-bar count-in of clicks that isn't scored, and
+every test runs until you tap Stop. Nothing ends on its own.
+
+The click is a short, beepy tone. That sound lets the app filter its own
+click out of what the mic hears.
 
 ### Standard
 Fixed tempo set at the start. The click plays every beat for the whole test.
 
 ### Fading click
-Tests your internal clock. The click gradually thins out while you keep
-playing quarter notes:
+Tests your internal clock. The click steps down in rate while you keep
+playing quarter notes. Each step switches straight to the next rate; the
+click never fades in volume:
 
 1. Quarter notes (every beat)
 2. Half notes
 3. Whole notes (once per bar)
 4. Once every two bars
-5. Silence
+5. Silence, until you tap Stop
 
 The app still knows where every beat should land, so it keeps scoring you
 through the sparse and silent stretches. The summary shows offset per stage,
@@ -146,7 +151,8 @@ about 45% opacity.
      drops a dot left (early) or right (late), colored by accuracy, fading
      over a few seconds so you see the recent spread.
    - One big running number: the current average offset (`−8 ms`).
-   - Tap anywhere (or a single stop button) to end.
+   - A Stop button ends the session. (A stick hitting the screen won't
+     register on a capacitive touchscreen, so there's no need to guard it.)
 4. **Summary card:** in the Wrapped style. The headline number counts up
    (average offset), with one word under it (`RUSHING` / `DRAGGING` /
    `LOCKED IN`), a consistency score, and the timing strip for the whole

@@ -109,10 +109,9 @@ final class PreviewSessionEngine: SessionEngine, @unchecked Sendable {
             let ticks = live.hostTicksPerSecond
             let secondsPerBeat = 60 / live.grid.bpm
             let originSeconds = Double(live.grid.originSample) / live.grid.sampleRate
-            let lastBeat = mode == .fading ? PreviewFading.totalBars * 4 : Int.max
             var drift = 0.0
             var beat = 0
-            while !Task.isCancelled && beat < lastBeat {
+            while !Task.isCancelled {
                 // Drift a little during silent beats, like a real drummer.
                 if !live.isAudible(beat) { drift += Double.random(in: -1...2.5) }
                 let offset = biasMs + drift + gaussian() * jitterMs

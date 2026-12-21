@@ -176,7 +176,7 @@ final class AlignmentMatcherTests: XCTestCase {
     /// The default Fading session end to end: small bias and jitter, slow drift once the click
     /// thins out, a few misses and double triggers.
     func testDefaultFadingSessionEndToEnd() {
-        let tl = makeTimeline(mode: .defaultFading)
+        let tl = makeTimeline(mode: .fading24)
         let range = 0..<tl.endOrdinal!
         XCTAssertEqual(range.count, 96)
         var rng = TestRNG(state: 21)
