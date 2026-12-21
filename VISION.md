@@ -45,6 +45,8 @@ To get honest millisecond numbers the app has to measure this.
 
 ### 3. Matching and scoring
 
+- Expected hit times come from a grid generator (for v1: one point per
+  beat; later: subdivisions, see below).
 - Each detected hit is paired with the closest expected beat (within a
   window, e.g. ± half a beat). Hits with no beat nearby are ignored or
   counted as extra.
@@ -155,11 +157,35 @@ about 45% opacity.
 - Hits pop in with a quick spring; the beat pulse is a short scale/glow.
 - Respect Reduce Motion: show final states without animation.
 
+## Later: playing subdivisions over the click
+
+Not for the first version, but the design should leave room for it. The
+drummer plays something busier than the click, e.g. the click plays quarters
+and you play eighths, sixteenths or triplets, and the app still scores every
+note against where it should land.
+
+- **The idea:** score hits against a grid of subdivision points inside each
+  beat, not just the clicks. Quarter-note scoring is the same thing with one
+  point per beat.
+- **Finding the subdivision:** for each stretch of playing (say a beat or a
+  bar), try candidate grids (1, 2, 3, 4, 6 points per beat) and pick the one
+  that explains the hits best. The penalty for a finer grid keeps it from always
+  choosing sixteenths. That lets you switch feels mid-session (straight
+  sixteenths into a triplet fill) without telling the app.
+- **Simpler first step:** let the drummer pick the subdivision before the test
+  and only detect it automatically later.
+- **Feedback:** the summary can break down accuracy by beat position (e.g.
+  "the 'e' and 'a' of each beat rush"), which is where a lot of real timing
+  problems hide.
+- **Build implication now:** keep the "expected hit times" as their own piece
+  (a grid generator) separate from detection and scoring, so subdivisions plug
+  in later without rewriting the matcher.
+
 ## Out of scope (for now)
 
 - Speed-up / tempo-ramp drills
 - Accounts, cloud sync, long-term progress tracking
-- Subdivisions, odd time signatures, complex patterns
+- Odd time signatures and complex patterns (subdivisions are planned, see above)
 - MIDI or e-kit input (could be a nice later add, since it skips the mic
   detection problem entirely)
 
