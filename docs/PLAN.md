@@ -1,0 +1,104 @@
+# Build plan
+
+Merged from three planning passes (audio, timing model, app/UI). `VISION.md`
+says *what*; this says *how* and *in what order*. Update it when decisions
+change.
+
+## Decisions (resolving where the three plans differed)
+
+| Topic | Decision |
+|---|---|
+| Repo layout | One local package `Packages/TimingKit` + an XcodeGen app in `App/`. `TimingTrainer.xcodeproj` is generated, never committed. |
+| Minimum OS | iOS 17, iPhone, portrait, dark only. Swift 6 tools; Swift 5 language mode in the package where strict concurrency gets in the way. |
+| Time unit | **Session samples** (Double) at the hardware rate. Sample 0 = host time `T0` when the click player starts. Clicks are scheduled at `Int64` rounded positions; expected times stay unrounded Doubles. Times are always computed as `origin + k·samplesPerBeat`, never accumulated. |
+| Sign | `offsetMs = (hit − expected)/sr·1000`. Negative = early (rushing). |
+| Latency | One measured round-trip residual `R` per audio route, applied to onsets before matching. The detector used for calibration and for hits is the same, so its fixed delay cancels. |
+| Click vs expected | `ClickSchedule` decides what is *heard*. `ExpectedTimeline` decides what is *expected* (from the pattern). Nothing assumes hits land on clicks. |
+| Count-in | One bar of clicks before beat 0, never scored. (Added to VISION.md.) |
+| Matching | `NearestMatcher` first (greedy, ±half-gap windows). `AlignmentMatcher` (monotonic Viterbi-style, tracks drift through silence) produces the final summary. `LiveTracker` gives instant per-hit offsets for the live screen; the summary may differ slightly from the last live value. |
+| Verdict | `T = max(8 ms, 1.5% of a beat)`. Rushing if mean < −T and significant; dragging if > +T; otherwise locked in; fewer than 8 matched hits = not enough data. |
+| Accuracy colors | `AccuracyBand` from \|offset\|: ≤10 ms on beat (green), ≤25 slightly off (amber), ≤50 off (orange), >50 way off (red). Constants in one struct, pure logic in TimingCore. |
+| Confetti (`isTight`) | ≥32 matched hits, ≥30 s, \|mean\| ≤ 5 ms, sd ≤ 12 ms, misses and extras ≤ 5% each; Fading also needs every reached stage \|mean\| ≤ 15 ms and the silence stage reached. Tunable constants. |
+| Persistence | One JSON file per session in Application Support (`HistoryStore` in TimingCore, Linux-testable). No SwiftData. Settings in UserDefaults; calibrations in a small JSON store. |
+| Fading default | quarters 4 bars → halves 4 → wholes 4 → every two bars 4 → silence 8, then auto-stop. |
+| Real-time audio | Input via `AVAudioSinkNode` (fallback `installTap`) copied into a lock-free SPSC ring (swift-atomics). Detection, mapping and matching run off the audio thread. |
+| Live UI feed | Matched hits go into a small lock-guarded `HitRingBuffer` that the Live screen drains each frame in a `TimelineView` + `Canvas`. Dots don't go through Observation. |
+| Click sound | Short tonal burst (≈2.5 kHz + 5 kHz partial, ≤1 ms attack, ~25 ms decay) so the hit detector can notch it out on the speaker route. |
+| Stop gesture | Tap anywhere (plus an × for VoiceOver). Revisit if sticks trigger it. |
+
+## Package: `Packages/TimingKit`
+
+| Target | Contents | Builds on Linux |
+|---|---|---|
+| `TimingCore` | TempoGrid, TimeSignature, Pattern + presets, Stage/StageMap/ClickSchedule, ExpectedTimeline, matchers, LiveTracker, OffsetStats, Scorer, Verdict, AccuracyBand, OffsetFormatter, SessionSummary, HistoryStore | yes |
+| `TimingSimulation` | Seeded RNG, `SyntheticPerformer` (generates hits with bias / jitter / drift / misses / extras) | yes |
+| `AudioCore` | Biquad, envelope followers, RobustStats, InputRing (SPSC), TimelineMapper, ClickRenderer, ClickScheduler (lookahead windowing over `ClickSchedule`), EnergyOnsetDetector + SubSampleLocator, ClickBleedModel, LoopbackCalibrator, TapAlongCalibrator, LatencyEstimator, RouteKey, CalibrationRecord + store, `SimulatedAudioIO` | yes |
+| `SessionKit` | The protocols the app depends on (`SessionEngine`, `LiveSession`, `LiveHit`, `EngineEvent`), `HitRingBuffer`, `MatchingWorker`, `SimulatedSessionEngine` | yes |
+| `AudioIO` | AVAudioSession / AVAudioEngine adapters, `MachHostClock`, the real `SessionEngine` | iOS only (`#if canImport(AVFoundation) && os(iOS)`) |
+
+Dependencies: `TimingSimulation → TimingCore`, `AudioCore → TimingCore`,
+`SessionKit → TimingCore, TimingSimulation`, `AudioIO → AudioCore, SessionKit, TimingCore`.
+
+## App: `App/`
+
+```
+App/TimingTrainerApp.swift
+App/Flow/      AppModel, RootView, SessionController, Route
+App/Screens/   Home/ Calibrate/ Live/ Summary/ History/ Permission/
+App/Design/    Palette, AccuracyColor, Typography, Glow, GradientText, Eyebrow, CountUpText, Motion, Haptics
+App/Preview/   PreviewFixtures
+project.yml    XcodeGen spec (iOS 17, mic usage string, portrait, dark, no background audio)
+```
+
+Flow: Home → (mic permission) → (Calibrate if no valid calibration for the route) →
+Live (count-in, tap to stop) → Summary → Home. History opens from Home as a
+full-screen cover. Interruptions, route changes and backgrounding end the
+session (partial summary saved if ≥ 8 matched hits). The simulator and
+previews use `SimulatedSessionEngine`.
+
+Screen details, motion and tokens: see VISION.md "Look and feel"; the UI
+planning notes are summarised in each screen's file header as it's built.
+
+## Work breakdown
+
+Linux can build and test everything except `AudioIO` and `App/`. Those are
+written here but can only be compiled on a Mac.
+
+### Wave 0 — serial (scaffold, done before fan-out)
+- Package with all five targets and placeholder tests; `swift build && swift test` pass on Linux.
+- `project.yml`, a minimal app that shows a dark screen, `.gitignore`.
+- Shared contract code that several streams need from day one:
+  `TempoGrid`, `TimeSignature`, `ClickEvent`, `DetectedHit`, `AccuracyBand`,
+  and the `SessionKit` protocols (`SessionEngine`, `LiveSession`, `LiveHit`, `EngineEvent`).
+
+### Wave 1 — parallel (independent directories)
+| Stream | Scope | Verify |
+|---|---|---|
+| **A. Timing model** | TimingCore steps: Pattern + presets, Stage/StageMap/ClickSchedule, ExpectedTimeline, TimingSimulation, NearestMatcher, OffsetStats/Scorer/Verdict/SessionSummary, OffsetFormatter, HistoryStore | `swift test` (Linux) |
+| **B. Audio DSP** | AudioCore: Biquad/envelopes/RobustStats, InputRing, TimelineMapper, ClickRenderer, ClickScheduler, EnergyOnsetDetector + SubSampleLocator, ClickBleedModel, calibrators, CalibrationRecord/store, SimulatedAudioIO | `swift test` (Linux), synthetic signals |
+| **C. Design system + screens** | App/Design, Home, Calibrate, Live views (against SessionKit protocols and fake data), PreviewFixtures | Mac only: previews/simulator |
+| **D. iOS audio adapters** | AudioIO: AVAudioSession controller, AVAudioEngine graph (player + sink node), MachHostClock, interruption/route handling | Mac + device only |
+
+### Wave 2 — parallel (needs Wave 1)
+| Stream | Scope | Depends on |
+|---|---|---|
+| **E. Alignment + live tracking** | AlignmentMatcher, LiveTracker, full matching test suite (drift in silence, dense patterns, swing), end-to-end simulated Fading session | A |
+| **F. Session plumbing** | SessionKit: HitRingBuffer, MatchingWorker, SimulatedSessionEngine (driven by TimingSimulation + TimingCore) | A |
+| **G. Summary + History UI** | Summary card, StageBars, session strip, confetti gate, History list/detail/delete | A (SessionSummary), C |
+
+### Wave 3 — serial (integration)
+- Real `SessionEngine` in AudioIO wiring D + B + A + F; SessionController and AppModel wired to it; mic permission + MicDenied screen; calibration flow.
+- Full `swift test`; update CLAUDE.md with build/test commands; a device test checklist (`docs/DEVICE_TESTING.md`).
+
+### Later (on a device, by the user)
+- Audio lab screen checks: click jitter, T0 alignment, mapping drift, loopback spread.
+- End-to-end accuracy against a known-offset source; tune detector, thresholds and matcher parameters.
+- Spectral-flux detector only if the energy detector fails the on-device criteria.
+
+## Open questions (product)
+1. Tap-along calibration absorbs the drummer's own bias. Hide the rush/drag verdict for low-confidence calibrations?
+2. Bluetooth: badge as "less accurate", or discourage?
+3. Should a session cut short by an interruption be saved?
+4. Fading mode: auto-stop after silence (current plan) or loop?
+5. Tap-anywhere stop vs long-press, if sticks hit the phone.
+6. Is a tonal click sound acceptable to drummers?

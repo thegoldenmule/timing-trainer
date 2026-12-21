@@ -1,0 +1,58 @@
+name: TimingTrainer
+options:
+  bundleIdPrefix: com.thegoldenmule
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+packages:
+  TimingKit:
+    path: Packages/TimingKit
+settings:
+  base:
+    SWIFT_VERSION: "5.10"
+    DEVELOPMENT_TEAM: ""   # set locally in Xcode
+targets:
+  TimingTrainer:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+    dependencies:
+      - package: TimingKit
+        product: TimingCore
+      - package: TimingKit
+        product: TimingSimulation
+      - package: TimingKit
+        product: SessionKit
+      - package: TimingKit
+        product: AudioCore
+      - package: TimingKit
+        product: AudioIO
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.thegoldenmule.TimingTrainer
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Timing Trainer
+        NSMicrophoneUsageDescription: Timing Trainer listens to your drum hits to measure how close they land to the beat.
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIRequiresFullScreen: true
+        UIUserInterfaceStyle: Dark
+        UIStatusBarStyle: UIStatusBarStyleLightContent
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        ITSAppUsesNonExemptEncryption: false
+schemes:
+  TimingTrainer:
+    build:
+      targets:
+        TimingTrainer: all
+    test:
+      targets:
+        - package: TimingKit/TimingCoreTests
+        - package: TimingKit/AudioCoreTests
+        - package: TimingKit/SessionKitTests
+        - package: TimingKit/TimingSimulationTests

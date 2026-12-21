@@ -16,6 +16,18 @@ scope.
 - Don't build what `VISION.md` lists as out of scope or "later" unless asked.
   Do keep the structure ready for it (see "Architecture" below).
 
+## Layout and commands
+
+- `docs/PLAN.md`: the build plan, decisions and work breakdown.
+- `Packages/TimingKit`: Swift package. `TimingCore`, `TimingSimulation`,
+  `AudioCore` and `SessionKit` are pure Swift and build on Linux; `AudioIO`
+  is iOS only (files wrapped in `#if canImport(AVFoundation) && os(iOS)`).
+  - Build and test: `cd Packages/TimingKit && swift build && swift test`
+- `App/`: the SwiftUI app. `project.yml` is the XcodeGen spec; the
+  `.xcodeproj` is generated and never committed. On a Mac:
+  `brew install xcodegen && xcodegen generate && open TimingTrainer.xcodeproj`.
+  Never edit the generated project by hand.
+
 ## Product principles (short version)
 
 - Very simple: few screens, few controls, very little text.

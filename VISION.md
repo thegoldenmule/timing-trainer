@@ -64,6 +64,8 @@ Shown when a test ends and saved to history:
 
 ## Test modes
 
+Every test starts with a one-bar count-in of clicks that isn't scored.
+
 ### Standard
 Fixed tempo set at the start. The click plays every beat for the whole test.
 
