@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(Darwin)
+import Darwin
+#endif
 
 /// A monotonic host clock in ticks. The real engine uses mach ticks; the
 /// default here uses `DispatchTime` nanoseconds so it builds on Linux.
@@ -7,10 +10,24 @@ public protocol SessionClock: Sendable {
     var ticksPerSecond: Double { get }
 }
 
+/// The system host clock. On Apple platforms this is `mach_absolute_time`,
+/// the same clock AVAudioTime host times and the app's live views use, so
+/// `LiveSession.startHostTime` and `LiveHit.hostTime` line up with the screen.
+/// On Linux (tests) it falls back to uptime nanoseconds.
 public struct SystemSessionClock: SessionClock {
     public init() {}
+    #if canImport(Darwin)
+    public var now: UInt64 { mach_absolute_time() }
+    public var ticksPerSecond: Double { Self.machTicksPerSecond }
+    private static let machTicksPerSecond: Double = {
+        var info = mach_timebase_info_data_t()
+        mach_timebase_info(&info)
+        return 1e9 * Double(info.denom) / Double(info.numer)
+    }()
+    #else
     public var now: UInt64 { DispatchTime.now().uptimeNanoseconds }
     public var ticksPerSecond: Double { 1e9 }
+    #endif
 }
 
 /// A clock that only moves when told to. For tests and accelerated simulation.

@@ -5,3 +5,4 @@ DerivedData/
 .build/
 .swiftpm/
 Packages/TimingKit/Package.resolved
+.claude/worktrees/

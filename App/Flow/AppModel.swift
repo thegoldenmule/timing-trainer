@@ -20,12 +20,18 @@ final class AppModel {
     }
 }
 
-/// Picks the engine. Until the real AVFoundation engine (AudioIO, Wave 3) and
-/// `SimulatedSessionEngine` (SessionKit, Stream F) exist, everything uses the
-/// in-app `PreviewSessionEngine`. Swap here; nothing else needs to change.
+/// Picks the engine: the simulated drummer in the simulator (or with the
+/// `-simulatedAudio` launch argument), the real audio engine on a device.
 enum EngineFactory {
     @MainActor
     static func make() -> any SessionEngine {
-        PreviewSessionEngine()
+        #if targetEnvironment(simulator)
+        return SimulatedSessionEngine()
+        #else
+        if ProcessInfo.processInfo.arguments.contains("-simulatedAudio") {
+            return SimulatedSessionEngine()
+        }
+        return LiveAudioEngineFactory.make()
+        #endif
     }
 }
