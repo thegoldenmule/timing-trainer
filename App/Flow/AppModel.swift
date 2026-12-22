@@ -11,8 +11,11 @@ final class AppModel {
     let history: HistoryStoreModel
     var showingHistory = false
 
-    init(engine: any SessionEngine = EngineFactory.make(),
-         history: HistoryStoreModel = HistoryStoreModel()) {
+    convenience init() {
+        self.init(engine: EngineFactory.make(), history: HistoryStoreModel())
+    }
+
+    init(engine: any SessionEngine, history: HistoryStoreModel) {
         session = SessionController(engine: engine)
         self.history = history
         session.onSessionCompleted = { [weak history] summary in

@@ -26,6 +26,7 @@ final class SessionController {
     @ObservationIgnored private var eventsTask: Task<Void, Never>?
     @ObservationIgnored private var pendingConfig: SessionConfig?
     @ObservationIgnored private var isStopping = false
+    @ObservationIgnored private var calibrationTask: Task<Void, Never>?
 
     init(engine: any SessionEngine) {
         self.engine = engine
@@ -54,12 +55,29 @@ final class SessionController {
     func runCalibration() async {
         calibration = .listening(progress: 0)
         phase = .calibrating
+        let previous = calibrationTask
+        previous?.cancel()
+        let task = Task {
+            // Let a cancelled run release the audio engine first.
+            await previous?.value
+            await performCalibration()
+        }
+        calibrationTask = task
+        await task.value
+    }
+
+    /// Runs inside `calibrationTask`. Once cancelled it must not touch any
+    /// state: another run may own the screen by then.
+    private func performCalibration() async {
+        guard !Task.isCancelled else { return }
+        let run = calibrationTask
         do {
             let result = try await engine.calibrate { [weak self] p in
-                Task { @MainActor in self?.calibration = .listening(progress: p) }
+                Task { @MainActor in self?.reportCalibrationProgress(p, from: run) }
             }
+            try Task.checkCancellation()
             calibration = .succeeded(latencyMs: result.latencyMs)
-            try? await Task.sleep(for: .milliseconds(900))
+            try await Task.sleep(for: .milliseconds(900))
             if let config = pendingConfig {
                 pendingConfig = nil
                 await beginLive(config)
@@ -67,12 +85,20 @@ final class SessionController {
                 phase = .home
             }
         } catch {
+            guard !Task.isCancelled else { return }
             // No fallback: a failed calibration means try again or don't play.
             calibration = .failed(message: (error as? LocalizedError)?.errorDescription ?? "Couldn't hear the clicks")
         }
     }
 
+    /// Progress arrives asynchronously, so drop it if its run is over.
+    private func reportCalibrationProgress(_ p: Double, from run: Task<Void, Never>?) {
+        guard run == calibrationTask, case .listening = calibration else { return }
+        calibration = .listening(progress: p)
+    }
+
     func cancelCalibration() {
+        calibrationTask?.cancel()
         pendingConfig = nil
         phase = .home
     }
@@ -120,11 +146,17 @@ final class SessionController {
     private func beginLive(_ config: SessionConfig) async {
         do {
             let session = try await engine.start(config)
+            if Task.isCancelled {
+                // Calibration was abandoned while the session was starting.
+                _ = await engine.stop()
+                return
+            }
             lastConfig = config
             liveSession = session
             UIApplication.shared.isIdleTimerDisabled = true
             phase = .live
         } catch {
+            guard !Task.isCancelled else { return }
             endedReason = "Couldn't start audio"
             phase = .home
         }
@@ -153,10 +185,11 @@ final class SessionController {
             }
         case .mediaServicesReset:
             endedReason = "Audio was reset"
-            if phase == .live { await stop() } else { phase = .home }
+            if phase == .live { await stop() } else { cancelCalibration() }
         case .failed(let message):
             endedReason = message
             if phase == .live { await stop() } else if phase == .calibrating {
+                calibrationTask?.cancel()
                 calibration = .failed(message: message)
             }
         }

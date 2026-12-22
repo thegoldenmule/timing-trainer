@@ -1,6 +1,9 @@
 import XCTest
 @testable import TimingCore
 
+/// On macOS, XCTest also pulls in QuickDraw's `Pattern`; this picks ours.
+typealias Pattern = TimingCore.Pattern
+
 /// Minimal seeded generator for TimingCore tests (TimingSimulation isn't a dependency of this test target).
 struct TestRNG {
     var state: UInt64

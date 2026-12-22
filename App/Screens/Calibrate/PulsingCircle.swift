@@ -43,7 +43,7 @@ struct PulsingCircle: View {
                 .fill(Palette.brandGradient)
                 .frame(width: 90, height: 90)
                 .glow(Palette.purple, radius: 20, opacity: 0.5)
-                .keyframeAnimator(initialValue: CGFloat(1), trigger: pulseTrigger) { view, scale in
+                .keyframeAnimator(initialValue: CGFloat(1), trigger: pulseTrigger) { [reduceMotion] view, scale in
                     view.scaleEffect(reduceMotion ? 1 : scale)
                         .opacity(reduceMotion ? 0.6 + 0.4 * Double(scale - 1) / 0.2 : 1)
                 } keyframes: { _ in
