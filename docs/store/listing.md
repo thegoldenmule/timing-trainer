@@ -64,3 +64,8 @@ The app is free, with no purchases, account or sign-in. Please test on a physica
 If nobody plays, the app shows LISTENING and gives no score. This is intended.
 
 The microphone is used only to time the taps. Audio is processed in memory on the device; the user's playing is never recorded or sent. Calibration keeps only a 35 ms sample of the app's own click, on the device. The app makes no network requests; the privacy policy link opens in the browser.
+
+## Screenshots
+`screenshots/out/6.9` (1320x2868) and `screenshots/out/6.3` (1206x2622), five
+each, in order. Remake them when a screen changes: `docs/store/screenshots/make.sh .`
+from the repo root. It renders the app's real screens with a simulated drummer.

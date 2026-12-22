@@ -1,0 +1,34 @@
+<!DOCTYPE html><meta charset="utf-8">
+<style>
+/* Every length is in u = 1/1320 of the panel width, so both sizes match. */
+*{box-sizing:border-box;margin:0}
+html,body{background:#020617;overflow:hidden}
+body{display:flex;font-family:-apple-system,BlinkMacSystemFont,sans-serif}
+.p{position:relative;flex:none;width:calc(1320*var(--u));height:var(--h);overflow:hidden;background:#020617}
+h1{position:absolute;z-index:3;left:0;right:0;top:calc(92*var(--u));text-align:center;color:#fff;
+  font-weight:900;font-size:calc(164*var(--u));line-height:1.02;letter-spacing:-.018em;word-spacing:.02em;white-space:nowrap}
+h1 b{font-weight:900;padding:0 .06em .12em;margin:0 -.06em;color:transparent;-webkit-background-clip:text;background-clip:text;
+  background-image:linear-gradient(90deg,#a855f7,#14b8a6 55%,#22c55e)}
+/* The app's beat circle, huge, behind the screen. */
+.c{position:absolute;border-radius:50%;width:calc(var(--d,1500)*var(--u));aspect-ratio:1;
+  left:calc((660 + var(--x,0))*var(--u));top:calc((1240 + var(--y,0))*var(--u));transform:translate(-50%,-50%)}
+.lit{background:linear-gradient(90deg,#a855f7 8%,#14b8a6 50%,#22c55e 92%)}
+.halo{filter:blur(calc(110*var(--u)))}
+svg.c{overflow:visible}
+.s{position:absolute;z-index:2;left:calc(127*var(--u));top:calc(560*var(--u));width:calc(1066*var(--u)); /* runs just off the bottom edge */
+  border-radius:calc(150*var(--u)) calc(150*var(--u)) 0 0;overflow:hidden;box-shadow:0 0 0 calc(3*var(--u)) #1e293b,0 0 calc(50*var(--u)) rgb(2 6 23/.6)}
+.s img{display:block;width:100%}
+</style><body><script>
+const q=new URLSearchParams(location.search),w=+q.get('w'),h=+q.get('h'),raw=q.get('raw');
+document.body.style.setProperty('--u',w/1320+'px');document.body.style.setProperty('--h',h+'px');
+const lit=(s='',o=1)=>`<div class="c halo lit" style="${s};opacity:${.6*o}"></div><div class="c lit" style="${s};opacity:${o}"></div>`;
+const ring=(o,s='')=>`<svg class="c" viewBox="0 0 100 100" style="${s}"><circle cx="50" cy="50" r="50" fill="none" stroke="#94a3b8" stroke-opacity="${o}" stroke-width=".6" stroke-dasharray="1.9 2.03"/></svg>`;
+const P=[
+ ['<b>How many ms</b><br>off are you?', lit()],                    // the beat, lit
+ ['Then lose<br><b>the click</b>', ring(.6)],                      // the beat, silent
+ ['See where<br><b>you drift</b>', ring(.6)+lit('--x:190')],       // you, sliding late of the beat
+ ['Know how<br><b>tight</b> you are', lit('--d:1420')+ring(.9)],   // you, inside the beat
+ ['Look back at<br><b>every session</b>', [3,2,1,0].map(i=>lit(`--x:${110-i*170};--y:${i*75}`,[1,.55,.32,.18][i])).join('')],  // beats gone by
+];
+document.body.innerHTML=P.map(([t,bg],i)=>`<section class="p">${bg}<h1>${t}</h1><div class="s"><img src="file://${raw}/${i+1}.png"></div></section>`).join('');
+</script>
