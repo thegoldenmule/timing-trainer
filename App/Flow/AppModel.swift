@@ -24,17 +24,20 @@ final class AppModel {
     }
 }
 
-/// Picks the engine: the simulated drummer in the simulator (or with the
-/// `-simulatedAudio` launch argument), the real audio engine on a device.
+/// Picks the engine: the simulated drummer in the simulator (or, in debug
+/// builds, with the `-simulatedAudio` launch argument), the real audio engine
+/// on a device.
 enum EngineFactory {
     @MainActor
     static func make() -> any SessionEngine {
         #if targetEnvironment(simulator)
         return SimulatedSessionEngine()
         #else
+        #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-simulatedAudio") {
             return SimulatedSessionEngine()
         }
+        #endif
         return LiveAudioEngineFactory.make()
         #endif
     }

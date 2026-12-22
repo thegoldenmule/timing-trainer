@@ -25,6 +25,7 @@ change.
 | Live UI feed | Matched hits go into a small lock-guarded `HitRingBuffer` that the Live screen drains each frame in a `TimelineView` + `Canvas`. Dots don't go through Observation. |
 | Click sound | (Approved by the user.) Short tonal burst (≈2.5 kHz + 5 kHz partial, ≤1 ms attack, ~25 ms decay) so the hit detector can notch it out on the speaker route. |
 | Stop | A Stop button on the Live screen. No tap-anywhere. |
+| App name | **Dropout: Drum Trainer** on the App Store, **Dropout** under the icon (was "Timing Trainer"). The bundle ID, target, scheme, modules and repo keep the old name. |
 | Mode name | The step-down mode is called **Dropout** (was "Fading"). |
 | Own click | `ClickTracker` learns the click live (median of recent windows that agree), subtracts it at any volume, gates what is left, and moves zero to its real arrival (`offsetSamples`, on top of `R`). Results are saved as `clickChecks`. |
 | Live waveform | A basic scrolling waveform of the raw mic input on the Live screen, fed by `MicLevelMeter` (5 ms peak buckets) on `LiveSession.mic`. |
@@ -46,6 +47,7 @@ Dependencies: `TimingSimulation → TimingCore`, `AudioCore → TimingCore`,
 
 ```
 App/TimingTrainerApp.swift
+App/PrivacyInfo.xcprivacy   no tracking, no collected data; UserDefaults and boot time reasons
 App/Flow/      AppModel, RootView, SessionController, Route
 App/Screens/   Home/ Calibrate/ Live/ Summary/ History/ Permission/
 App/Design/    Palette, AccuracyColor, Typography, Glow, GradientText, Eyebrow, CountUpText, Motion, Haptics
@@ -54,10 +56,12 @@ project.yml    XcodeGen spec (iOS 17, mic usage string, portrait, dark, no backg
 ```
 
 Flow: Home → (mic permission) → (Calibrate if no valid calibration for the route) →
-Live (count-in, tap to stop) → Summary → Home. History opens from Home as a
-full-screen cover. Interruptions, route changes and backgrounding end the
+Live (count-in, tap to stop) → Summary → Home. If the mic is refused, a screen
+offers Settings or a way back to Home. History opens from Home as a
+full-screen cover, with a privacy policy link at its foot. Interruptions, route changes and backgrounding end the
 session (partial summary saved if ≥ 8 matched hits). The simulator and
-previews use `SimulatedSessionEngine`.
+previews use `SimulatedSessionEngine`; on a device, the `-simulatedAudio` launch
+argument does too, in debug builds only.
 
 Screen details, motion and tokens: see VISION.md "Look and feel"; the UI
 planning notes are summarised in each screen's file header as it's built.

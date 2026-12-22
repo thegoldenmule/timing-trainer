@@ -1,9 +1,13 @@
-# Drum Timing Trainer — App Vision
+# Dropout: Drum Trainer — App Vision
 
 An iOS app that helps drummers find out how tight their time really is. You play
 along to a metronome on a drum pad (or anything that makes a sharp sound), the
 app listens through the microphone, and it tells you how many milliseconds
 ahead of or behind the beat each hit landed.
+
+The App Store name is **Dropout: Drum Trainer**, and it says **Dropout** under
+the icon. It shares that name with the Dropout test mode. The code still calls
+the app `TimingTrainer`.
 
 ## Core idea
 
@@ -182,7 +186,8 @@ about 45% opacity.
    began. Confetti only for a genuinely tight session, so it still means
    something.
 5. **History:** a scrolling list of compact cards (date, tempo, mode, the big
-   number in its accuracy color). Tap one for its full summary card.
+   number in its accuracy color). Tap one for its full summary card. A small
+   privacy policy link sits at the foot, also when the list is empty.
 
 ### Motion
 

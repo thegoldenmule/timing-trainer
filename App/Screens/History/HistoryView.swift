@@ -2,7 +2,8 @@ import SwiftUI
 import TimingCore
 
 /// Saved sessions, newest first. Tap a card for its full summary; long-press
-/// to delete. Presented full screen from Home.
+/// to delete. A privacy policy link sits at the foot. Presented full screen
+/// from Home.
 struct HistoryView: View {
     let history: HistoryStoreModel
     let onClose: () -> Void
@@ -13,10 +14,14 @@ struct HistoryView: View {
         NavigationStack(path: $path) {
             ZStack {
                 Palette.background.ignoresSafeArea()
-                if history.isLoaded && history.sessions.isEmpty {
-                    emptyState
-                } else {
-                    list
+                VStack(spacing: 0) {
+                    if history.isLoaded && history.sessions.isEmpty {
+                        emptyState
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    } else {
+                        list
+                    }
+                    privacyLink
                 }
             }
             .navigationDestination(for: UUID.self) { id in
@@ -84,6 +89,19 @@ struct HistoryView: View {
             Eyebrow("NO SESSIONS YET")
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private static let privacyURL = URL(string: "https://thegoldenmule.com/timing-trainer/privacy.html")!
+
+    private var privacyLink: some View {
+        Link(destination: Self.privacyURL) {
+            Eyebrow("Privacy policy")
+                .padding(.horizontal, 20)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel("Privacy policy")
+        .accessibilityHint("Opens in your browser")
     }
 }
 

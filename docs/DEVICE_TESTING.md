@@ -15,7 +15,7 @@ the "If it fails" column says what to look at first.
 |---|---|---|---|
 | 0.1 | `xcodegen generate`, build for a device | Builds with no errors | AVFoundation signatures in `Packages/TimingKit/Sources/AudioIO` (written without a compiler) |
 | 0.2 | First Start shows the mic permission prompt; deny it | Mic-denied screen, Open Settings works, granting and returning goes Home | `AVAudioSessionController.requestRecordPermission`, `SessionController.recheckPermission` |
-| 0.3 | Simulator / `-simulatedAudio` launch argument | Whole flow works with the simulated drummer | `EngineFactory` |
+| 0.3 | Simulator / `-simulatedAudio` launch argument (debug builds only) | Whole flow works with the simulated drummer | `EngineFactory` |
 
 ## 1. Audio lab (low-level timing)
 

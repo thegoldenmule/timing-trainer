@@ -128,7 +128,14 @@ final class SessionController {
     /// Re-check permission when returning from Settings.
     func recheckPermission() async {
         guard phase == .permissionDenied else { return }
-        if await engine.requestMicPermission() { phase = .home }
+        // The user may have gone back and started again while this waited.
+        if await engine.requestMicPermission(), phase == .permissionDenied { phase = .home }
+    }
+
+    /// Back to Home from the mic-denied screen. Start asks for the mic again.
+    func dismissPermissionDenied() {
+        guard phase == .permissionDenied else { return }
+        phase = .home
     }
 
     /// The app went to the background: no background audio, so end the session.

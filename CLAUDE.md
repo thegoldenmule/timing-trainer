@@ -1,4 +1,4 @@
-# Timing Trainer
+# Dropout: Drum Trainer
 
 An iOS app that trains drummers' timekeeping. It plays a metronome, listens to
 the drummer through the mic, and shows how many milliseconds ahead of or behind

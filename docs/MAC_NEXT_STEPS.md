@@ -77,7 +77,7 @@ Reminders for device work:
   click should stay on the speaker (verify).
 - No calibration fallbacks: a failed calibration means retry or don't play.
 - The `-simulatedAudio` launch argument runs the simulated drummer on a
-  device, to separate UI problems from audio problems.
+  device (debug builds only), to separate UI problems from audio problems.
 
 ## 6. Open product question
 
