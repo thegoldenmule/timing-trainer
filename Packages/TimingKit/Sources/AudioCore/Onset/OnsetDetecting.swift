@@ -31,6 +31,8 @@ public protocol OnsetDetecting: AnyObject {
     func process(_ samples: UnsafeBufferPointer<Float>, startFrame: Double, emit: (Onset) -> Void)
     /// Clears filter state and pending triggers; keeps the noise floor.
     func reset()
+    /// The onset just emitted wasn't a hit: don't wait before the next one.
+    func forgetLastOnset()
     /// dBFS of the fast-envelope peak in quiet hops; nil until learned.
     var noiseFloorDb: Double? { get set }
     /// Optional per-hop gate (keyed by the hop's first input frame).

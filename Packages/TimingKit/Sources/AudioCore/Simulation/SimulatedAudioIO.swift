@@ -19,6 +19,11 @@ public final class SimulatedAudioIO: AudioIOEngine {
         public var seed: UInt64 = 1
         /// The speaker→mic path; keep it the same between calibration and session.
         public var roomSeed: UInt64 = 99
+        /// The phone moves: the speaker→mic path turns from `roomSeed`'s into
+        /// another one over this many clicks (0 = it stays put).
+        public var movesOverClicks = 0
+        /// Random change of the path from click to click, relative to its reflections.
+        public var clickVariation: Float = 0
         /// Audio clock speed relative to nominal, in parts per million
         /// (host timestamps reflect it; session samples follow the audio clock).
         public var clockErrorPPM = 0.0
@@ -37,6 +42,8 @@ public final class SimulatedAudioIO: AudioIOEngine {
 
     private var rng: SplitMix64
     private let roomIR: [Float]
+    private let otherIR: [Float]
+    private var clicksPlayed = 0
     private var clickSounds: [ClickSoundID: [Float]] = [:]
     private var events: [(start: Int, samples: [Float])] = []
     private var running = false
@@ -48,6 +55,7 @@ public final class SimulatedAudioIO: AudioIOEngine {
         inputRing = InputRing(capacityFrames: ringCapacity, metaCapacity: 4096)
         var irRng = SplitMix64(seed: scene.roomSeed)
         roomIR = TestSignals.roomIR(sampleRate: scene.sampleRate, rng: &irRng)
+        otherIR = TestSignals.roomIR(sampleRate: scene.sampleRate, rng: &irRng)
     }
 
     public func start(clickSounds: [ClickSoundID: [Float]]) throws {
@@ -65,8 +73,19 @@ public final class SimulatedAudioIO: AudioIOEngine {
         guard scene.clickGainAtMic > 0 else { return }
         for c in clicks {
             guard let sound = clickSounds[c.sound] else { continue }
-            let atMic = TestSignals.convolve(sound, roomIR).map { $0 * scene.clickGainAtMic }
+            let atMic = TestSignals.convolve(sound, nextIR()).map { $0 * scene.clickGainAtMic }
             addEvent(atMic, at: Double(c.sessionSample) + scene.roundTripSeconds * sampleRate)
+        }
+    }
+
+    private func nextIR() -> [Float] {
+        defer { clicksPlayed += 1 }
+        guard scene.movesOverClicks > 0 || scene.clickVariation > 0 else { return roomIR }
+        let x = scene.movesOverClicks > 0 ? min(1, Float(clicksPlayed) / Float(scene.movesOverClicks)) : 0
+        return roomIR.indices.map { i in
+            let ir = roomIR[i] * (1 - x) + otherIR[i] * x
+            // Reflections change; the direct sound doesn't.
+            return i == 0 ? ir : ir * (1 + scene.clickVariation * Float(rng.nextGaussian()))
         }
     }
 

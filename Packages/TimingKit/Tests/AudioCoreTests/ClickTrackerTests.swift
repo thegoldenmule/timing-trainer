@@ -8,7 +8,7 @@ final class ClickTrackerTests: XCTestCase {
 
     /// Calibrates quietly (as on a real phone), then plays a 4-beat count-in and `beats` beats at 120 bpm.
     private func session(beats: Int = 40, gainDb: Double = 0, shiftMs: Double = 0, laterGainDb: Double? = nil,
-                         roomSeed: UInt64 = 99, hits: [Int: Double] = [:], amplitude: Float = 0.1) throws -> Outcome {
+                         roomSeed: UInt64 = 99, movesOverClicks: Int = 0, variation: Float = 0, hits: [Int: Double] = [:], amplitude: Float = 0.1) throws -> Outcome {
         var scene = SimulatedAudioIO.Scene()
         scene.seed = 31
         scene.clickGainAtMic = 0.007
@@ -16,6 +16,8 @@ final class ClickTrackerTests: XCTestCase {
         let cal = try Sim.calibrate(scene)
         scene.seed = 77
         scene.roomSeed = roomSeed
+        scene.movesOverClicks = movesOverClicks
+        scene.clickVariation = variation
         scene.roundTripSeconds += shiftMs / 1000
         scene.clickGainAtMic *= Float(pow(10, gainDb / 20))
         let io = SimulatedAudioIO(scene: scene)
@@ -62,6 +64,34 @@ final class ClickTrackerTests: XCTestCase {
         // The phone moved: the click sounds different from calibration.
         let moved = try session(gainDb: 21, roomSeed: 5)
         XCTAssertEqual(moved.onsets.count, 0, "moved: \(moved.onsets)")
+    }
+
+    /// Seen on a phone: fine right after calibration, worse as the phone moved.
+    func testMovingPhoneNeverScoresItself() throws {
+        for (room, moves, variation) in [(UInt64(5), 0, Float(0.3)), (7, 0, 0.3), (6, 60, 0.2), (99, 20, 0.1), (12, 200, 0.1)] {
+            let r = try session(beats: 60, gainDb: 21, roomSeed: room, movesOverClicks: moves, variation: variation)
+            XCTAssertEqual(r.onsets.count, 0, "moves \(moves) variation \(variation) room \(room): \(r.onsets.prefix(5))")
+        }
+    }
+
+    /// The click's sound changes completely in 30 s while loud taps land on
+    /// every beat. A few leftovers can slip in, but must not take over.
+    func testTapsWhileThePhoneMoves() throws {
+        let taps = Dictionary(uniqueKeysWithValues: (0..<80).map { ($0, Double(($0 * 7) % 41) - 20) })
+        let r = try session(beats: 80, gainDb: 21, movesOverClicks: 60, variation: 0.1, hits: taps)
+        XCTAssertGreaterThanOrEqual(r.onsets.filter { abs($0.ms - (taps[$0.beat] ?? 99)) < 2 }.count, 76)
+        XCTAssertLessThanOrEqual(r.onsets.count, 80)
+        XCTAssertEqual(r.tracker.offsetSamples / 48, 0, accuracy: 0.3, "taps must not move the zero point")
+    }
+
+    /// The exact-timing check must not cost an accurate drummer their best taps.
+    func testAccurateDrummerKeepsTheirTaps() throws {
+        for sd in [2.0, 8] {
+            var rng = SplitMix64(seed: 77)
+            let taps = Dictionary(uniqueKeysWithValues: (0..<60).map { ($0, sd * rng.nextGaussian() - 1) })
+            let r = try session(beats: 60, gainDb: 21, variation: 0.1, hits: taps, amplitude: 0.05)
+            XCTAssertGreaterThanOrEqual(r.onsets.filter { abs($0.ms - (taps[$0.beat] ?? 99)) < 1.5 }.count, 58, "sd \(sd)")
+        }
     }
 
     /// Taps on and around a loud click are all found, at their true offsets.

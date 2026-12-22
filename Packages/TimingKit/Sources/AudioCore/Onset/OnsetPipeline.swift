@@ -113,6 +113,10 @@ public final class OnsetPipeline {
     private func detect(_ block: UnsafeBufferPointer<Float>, _ frame: Double, into out: inout [SessionOnset]) {
         for aux in auxiliaryDetectors { aux.process(block, startFrame: frame) { _ in } }
         detector.process(block, startFrame: frame) { onset in
+            if let t = tracker, t.isOwnClick(onsetFrame: onset.frame, levelDb: onset.levelDb) {
+                detector.forgetLastOnset()
+                return
+            }
             let s = mapper.sessionSample(forInputFrame: onset.frame)
             out.append(SessionOnset(rawSessionSample: s, correctedSessionSample: s - latencySamples - (tracker?.offsetSamples ?? 0),
                                     inputFrame: onset.frame, strengthDb: onset.strengthDb, levelDb: onset.levelDb))

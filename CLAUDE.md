@@ -11,6 +11,9 @@ scope.
 - **Always commit and push.** After each meaningful change, commit with a clear
   message and push to the remote right away. Sessions run in throwaway
   containers, so unpushed work is lost.
+- **Everything goes in `main`.** Work, commit and push there directly. No
+  feature branches, worktrees or pull requests. If a subagent needs an isolated
+  copy, bring its work into `main` and remove the copy before finishing.
 - **Always upload to TestFlight.** After every change to the app, once it's
   committed and pushed, upload a new build without asking (steps in
   `docs/TESTFLIGHT.md`) and say which build number to install. It's the only

@@ -111,12 +111,18 @@ written here but can only be compiled on a Mac.
 | G Summary + History UI | done; checked in the simulator |
 | D iOS audio + real engine | runs on a device; detection has problems (see Known gaps) and `docs/DEVICE_TESTING.md` |
 
-Package: 131 tests passing on macOS (`swift test --parallel`).
+Package: 134 tests passing on macOS (`swift test --parallel`).
 
 ### Known gaps
 - **Own click scored as hits (fix needs a device check):** in a silent session
   the click was 21 dB louder than at calibration, past the old canceller's 8 dB
   limit, so it scored 304 "hits". `ClickTracker` replaces it; simulated from -6 to +30 dB.
+- **Click changes as the phone moves (needs a device check):** build 3 still
+  scored itself in silent runs, more so over time. It kept the cleanest click it
+  had learned, which went stale when the phone moved. Now it re-learns whenever
+  recent clicks predict each other better, the gate follows what removal really
+  leaves behind, and quiet onsets repeatedly within 0.6 ms of the click are
+  treated as the click. `SimulatedAudioIO` can now move the phone.
 - **Room sounds as hits:** the session detector now needs 20 dB over the noise
   floor (was 3), and sessions with under 25% of notes played aren't scored.
   Very soft taps far from the phone may be missed.

@@ -7,8 +7,11 @@ import TimingCore
 /// louder than the calibrated template, and then the app hears itself as the
 /// drummer. So this keeps learning. The window around each expected click is
 /// compared with the last few; when at least three agree (`minAgreement`),
-/// their per-sample median becomes the click. Drum hits never repeat closely
-/// enough to agree, so they aren't learned. The count-in is enough to learn from.
+/// their per-sample median becomes the click. The count-in is enough to learn
+/// from. The click sounds different as soon as the phone or the player moves,
+/// so it is re-learned whenever the recent clicks predict each other better
+/// than the current one does. Hits differ every time, so a version with hits
+/// in it predicts worse and isn't taken.
 ///
 /// For each click it then
 /// - subtracts the learned click, so a hit on the beat remains,
@@ -36,8 +39,12 @@ public final class ClickTracker {
     public private(set) var offsetSamples = 0.0
     /// The current click shape is known to match what the mic hears.
     public private(set) var isLocked = false
+    /// Removal always gets the click at least this far down once it matches.
+    static let maxLeftoverDb = -12.0
+    static let exactSeconds = 0.0006
 
-    private struct Segment { var raw: [Float]; var band: [Float]; var energy: Double }
+    /// One click window: as heard, around the click's partials, and without low rumble.
+    private struct Segment { var raw: [Float]; var band: [Float]; var wide: [Float]; var energy: Double }
     private let fs: Double
     private let margin: Int
     private let windowCount: Int
@@ -48,7 +55,9 @@ public final class ClickTracker {
     private var wave: [Float]
     private var waveBand: [Float]
     private var waveLevelDb = -200.0
-    private var residualDb = -200.0
+    private var waveWide: [Float]
+    /// What recent clicks left behind after removal, relative to the click (dB).
+    private var leftovers: [Double] = []
     private var active: Range<Int>
     private var runningGain = 1.0
     private var clicksSeen = 0
@@ -57,6 +66,10 @@ public final class ClickTracker {
     private var recent: [Segment] = []
     private var pending: [(click: ScheduledClick, gain: Double)] = []
     private var gates: [(from: Double, to: Double, minLevelDb: Double)] = []
+    private var arrivals: [(index: Int, frame: Double, levelDb: Double)] = []
+    /// Clicks that had a quiet onset exactly on them, and the last one with any other onset near.
+    private var exactOnsets: [Int] = []
+    private var lastOtherOnset = Int.min / 2
     private var buffer: [Float] = []
     private var bufferStart: Double?
 
@@ -71,6 +84,7 @@ public final class ClickTracker {
         let zeros = [Float](repeating: 0, count: margin)
         wave = zeros + t.samples + zeros
         waveBand = Self.bandFilter(wave, fs)
+        waveWide = Self.highPass(wave, fs)
         active = 0..<0
         active = activeRange(onset: Double(margin) + Self.templatePreSeconds * fs)
         waveLevelDb = hitLevel(wave)
@@ -86,7 +100,23 @@ public final class ClickTracker {
 
     /// Raised thresholds where part of a click may be left.
     public func gate(atFrame f: Double) -> BleedGate? {
-        gates.last { f >= $0.from && f <= $0.to }.map { BleedGate(minLevelDb: $0.minLevelDb, minStrengthDb: 0) }
+        gates.filter { f >= $0.from && f <= $0.to }.map(\.minLevelDb).max().map { BleedGate(minLevelDb: $0, minStrengthDb: 0) }
+    }
+
+    /// Second check on an onset the detector found: is it our click after all?
+    ///
+    /// When removal fails, what is left starts within a fraction of a
+    /// millisecond of the click and is quieter than it. People can do that
+    /// once, but not repeatedly, and not without ever landing anywhere else.
+    public func isOwnClick(onsetFrame f: Double, levelDb: Double) -> Bool {
+        guard let c = arrivals.min(by: { abs($0.frame - f) < abs($1.frame - f) }) else { return false }
+        guard abs(c.frame - f) < Self.exactSeconds * fs, levelDb < c.levelDb else {
+            lastOtherOnset = c.index
+            return false
+        }
+        exactOnsets.removeAll { $0 < c.index - 8 }
+        defer { exactOnsets.append(c.index) }
+        return c.index - lastOtherOnset > 4 || exactOnsets.count >= 3
     }
 
     public func process(_ input: UnsafeBufferPointer<Float>, startFrame: Double, mapper: TimelineMapper, noiseFloorDb: Double?,
@@ -118,9 +148,9 @@ public final class ClickTracker {
     private func handle(at p: Double, soundGain g: Double, bufferStart bs: Double) -> ClickCheck {
         let raw = FractionalDelay.read(buffer, at: p, count: windowCount).map { $0 / Float(g) }
         let band = Self.bandFilter(raw, fs)
-        let seg = Segment(raw: raw, band: band, energy: Self.dot(band, band, 0..<band.count))
+        let seg = Segment(raw: raw, band: band, wide: Self.highPass(raw, fs), energy: Self.dot(band, band, 0..<band.count))
         recent.append(seg)
-        if recent.count > 5 { recent.removeFirst() }
+        if recent.count > 6 { recent.removeFirst() }
         clicksSeen += 1
         learn(from: seg)
 
@@ -151,7 +181,22 @@ public final class ClickTracker {
         let lag = heard ? fit.lag : 0
         subtract(at: p + lag, gain: runningGain * g)
         let levelDb = 20 * log10(max(runningGain * g, 1e-6))
-        addGate(bs + p, minLevelDb: leftoverDb(match: fit.match, heard: heard) + levelDb)
+        arrivals.append((clicksSeen, bs + p + Double(margin) + Self.templatePreSeconds * fs + offsetSamples, waveLevelDb + levelDb))
+        if arrivals.count > 4 { arrivals.removeFirst() }
+        if !hasLearned && clicksSeen <= 4 {
+            // Count-in, going by calibration alone: nothing here is scored, so take no chances.
+            addGate(bs + p, minLevelDb: hitLevel(raw) + 20 * log10(g) + 3, slack: Double(margin))
+        } else {
+            let gain = Float(runningGain)
+            let left = hitLevel(zip(raw, wave).map { $0 - gain * $1 }) - waveLevelDb - 20 * log10(max(runningGain, 1e-6))
+            // Louder than this is a hit or another sound, not what's left of the click.
+            if left < Self.maxLeftoverDb { leftovers.append(left) }
+            if leftovers.count > 6 { leftovers.removeFirst() }
+            let worst = leftovers.max().map { min(max($0 + 6, -26), Self.maxLeftoverDb + 2) } ?? Self.maxLeftoverDb
+            addGate(bs + p, minLevelDb: waveLevelDb + worst + levelDb)
+            // Leftovers start exactly on the click, so there a hit has to be clearly louder.
+            addGate(bs + p, minLevelDb: waveLevelDb + min(worst + 4, -8) + levelDb, onClickOnly: true)
+        }
         onClickHeard?(bs + p + Double(active.lowerBound), active.count)
         guard heard else { return ClickCheck(beat: 0, result: .masked, correlation: Float(max(0, fit.match))) }
         let waveEnergy = Self.dot(waveBand, waveBand, active)
@@ -162,42 +207,106 @@ public final class ClickTracker {
 
     /// Replaces the click with the median of the recent windows that agree with the newest.
     private func learn(from newest: Segment) {
-        let group = recent.filter { s in
+        var group = recent.filter { s in
             let norm = (s.energy * newest.energy).squareRoot()
             return norm > 0 && Self.dot(s.band, newest.band, 0..<windowCount) / norm >= minAgreement
         }
-        guard group.count >= 3 else { return }
-        var next = [Float](repeating: 0, count: windowCount)
-        var column = [Float](repeating: 0, count: group.count)
-        for i in 0..<windowCount {
-            for (k, s) in group.enumerated() { column[k] = s.raw[i] }
-            column.sort()
-            let m = column.count / 2
-            next[i] = column.count % 2 == 1 ? column[m] : (column[m - 1] + column[m]) / 2
+        if hasLearned {
+            // Loud hits on every beat keep windows from agreeing, but their
+            // median is still mostly click, so try all of them as well.
+            if group.count < 3 || !predictsBetter(group) {
+                guard recent.count >= 5, predictsBetter(recent) else { return }
+                group = recent
+            }
         }
+        guard group.count >= 3 else { return }
+        let next = Self.median(group.map(\.raw))
         let nextBand = Self.bandFilter(next, fs)
         // It has to be our click, not some other sound repeating with the beat.
-        guard searchMatch(nextBand) >= 0.5, let onset = onset(of: next) else { return }
-        let level = hitLevel(next)
-        let residuals = group.map { s in hitLevel(zip(s.raw, next).map { $0 - $1 }) }
-        let residual = RobustStats.median(residuals) ?? -200
-        // Loud clicks can agree even with hits on top. Such a group fits its own
-        // median badly, so while the current click still matches, only take a cleaner one.
-        if hasLearned, fit(newest.band).match >= minMatch, residual - level >= residualDb - waveLevelDb { return }
-        let ramp = 48
+        guard searchMatch(nextBand) >= 0.5, let onset = arrival(of: next, band: nextBand) else { return }
+        var tapered = next
+        // Nothing before the attack is click; it could only be part of an early hit.
+        let ramp = 48, start = max(0, Int(onset) - 2 * ramp)
+        for i in 0..<start { tapered[i] = 0 }
         for i in 0..<ramp {
-            next[i] *= Float(i) / Float(ramp)
-            next[windowCount - 1 - i] *= Float(i) / Float(ramp)
+            tapered[start + i] *= Float(i) / Float(ramp)
+            tapered[windowCount - 1 - i] *= Float(i) / Float(ramp)
         }
-        wave = next
-        waveBand = Self.bandFilter(next, fs)
+        wave = tapered
+        waveBand = Self.bandFilter(tapered, fs)
+        waveWide = Self.highPass(tapered, fs)
         active = activeRange(onset: onset)
-        waveLevelDb = level
-        residualDb = residual
+        waveLevelDb = hitLevel(tapered)
         hasLearned = true
         runningGain = 1
         offsetSamples = onset - Double(margin) - Self.templatePreSeconds * fs
         isLocked = true
+    }
+
+    /// Where the click starts in the window. Its attack is only looked for when
+    /// the shape is new; otherwise it's lined up with the click known so far, so
+    /// a hit just before it can't move the zero point.
+    private func arrival(of x: [Float], band: [Float]) -> Double? {
+        let known = Double(margin) + Self.templatePreSeconds * fs + offsetSamples
+        var best = (lag: 0, match: 0.0)
+        let energy = Self.dot(waveBand, waveBand, active)
+        for lag in -margin...margin {
+            let lo = active.lowerBound + lag, hi = active.upperBound + lag
+            guard lo >= 0, hi <= windowCount else { continue }
+            var xy = 0.0, xx = 0.0
+            for k in active { let v = Double(band[k + lag]); xy += v * Double(waveBand[k]); xx += v * v }
+            let match = xx > 0 && energy > 0 ? xy / (xx * energy).squareRoot() : 0
+            if match > best.match { best = (lag, match) }
+        }
+        return best.match >= minMatch ? known + Double(best.lag) : onset(of: x)
+    }
+
+    /// Whether the recent clicks predict each other better than the current
+    /// click predicts them. Each is compared with the median of the others,
+    /// so it can't vouch for itself.
+    ///
+    /// Hits land at different moments each time, so this goes millisecond by
+    /// millisecond and each time asks the clicks with the least on top.
+    private func predictsBetter(_ group: [Segment]) -> Bool {
+        let block = max(1, Int(0.001 * fs))
+        let blocks = active.count / block
+        var current = [[Double]](repeating: [], count: blocks), candidate = current
+        for (i, s) in group.enumerated() {
+            let others = Self.median(group.enumerated().filter { $0.offset != i }.map(\.element.wide))
+            for (b, e) in misfit(s.wide, waveWide, block, blocks).enumerated() { current[b].append(e) }
+            for (b, e) in misfit(s.wide, others, block, blocks).enumerated() { candidate[b].append(e) }
+        }
+        func total(_ x: [[Double]]) -> Double { x.reduce(0) { $0 + $1.sorted()[($1.count - 1) / 3] } }
+        return total(candidate) < 0.8 * total(current)
+    }
+
+    /// Energy left in `x`, per block from the click's start, after removing the best-fitting amount of `y`.
+    private func misfit(_ x: [Float], _ y: [Float], _ block: Int, _ blocks: Int) -> [Double] {
+        let yy = Self.dot(y, y, active)
+        let gain = yy > 0 ? Float(Self.dot(x, y, active) / yy) : 0
+        return (0..<blocks).map { b in
+            var e = 0.0
+            for k in (active.lowerBound + b * block)..<(active.lowerBound + (b + 1) * block) {
+                let d = Double(x[k] - gain * y[k])
+                e += d * d
+            }
+            return e
+        }
+    }
+
+    private static func median(_ rows: [[Float]]) -> [Float] {
+        var column = [Float](repeating: 0, count: rows.count)
+        let m = rows.count / 2
+        return rows[0].indices.map { i in
+            for (k, r) in rows.enumerated() { column[k] = r[i] }
+            column.sort()
+            return rows.count % 2 == 1 ? column[m] : (column[m - 1] + column[m]) / 2
+        }
+    }
+
+    private static func highPass(_ x: [Float], _ fs: Double) -> [Float] {
+        var hp = Biquad.highPass(frequency: 1000, sampleRate: fs)
+        return x.map { hp.process($0) }
     }
 
     /// Least-squares gain and sub-sample lag of the click in `x`, with the resulting similarity.
@@ -275,18 +384,10 @@ public final class ClickTracker {
         return peak
     }
 
-    /// How loud a leftover of the click can be. A learned click has a measured
-    /// residual; the calibrated one is judged by how well it matched.
-    private func leftoverDb(match: Double, heard: Bool) -> Double {
-        if hasLearned { return max(waveLevelDb - 20, residualDb + 6) }
-        guard heard else { return waveLevelDb - 6 }
-        return waveLevelDb + max(-20, 10 * log10(max(1e-6, 1 - match * match)) + 9)
-    }
-
-    private func addGate(_ windowStart: Double, minLevelDb: Double, slack: Double = 0) {
+    private func addGate(_ windowStart: Double, minLevelDb: Double, slack: Double = 0, onClickOnly: Bool = false) {
         let arrival = windowStart + Double(active.lowerBound)
-        gates.append((arrival - 0.003 * fs - slack, arrival + 0.045 * fs + slack, minLevelDb))
-        if gates.count > 8 { gates.removeFirst() }
+        gates.append((arrival - 0.003 * fs - slack, arrival + (onClickOnly ? 0.003 : 0.045) * fs + slack, minLevelDb))
+        if gates.count > 12 { gates.removeFirst() }
     }
 
     private func subtract(at p: Double, gain: Double) {

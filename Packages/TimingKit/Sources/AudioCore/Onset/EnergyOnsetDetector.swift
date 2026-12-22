@@ -100,6 +100,8 @@ public final class EnergyOnsetDetector: OnsetDetecting {
         expectedFrame = nil
     }
 
+    public func forgetLastOnset() { lastOnsetN = Int.min / 2 }
+
     public func process(_ samples: UnsafeBufferPointer<Float>, startFrame: Double, emit: (Onset) -> Void) {
         if let e = expectedFrame, abs(e - startFrame) > 0.5 { reset() }
         if expectedFrame == nil { origin = startFrame - Double(n) }
