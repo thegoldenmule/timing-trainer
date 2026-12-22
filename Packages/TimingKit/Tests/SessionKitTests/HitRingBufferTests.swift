@@ -16,6 +16,12 @@ final class HitRingBufferTests: XCTestCase {
         XCTAssertEqual(b.drain(), [])
         b.push(hit(3, ms: 6))
         XCTAssertEqual(b.drain().map(\.beatIndex), [3])
+    }
+
+    func testRunningStatsCanBeRevised() {
+        let b = HitRingBuffer()
+        b.setRunning(meanMs: 40, count: 5)
+        b.setRunning(meanMs: 3, count: 4)
         XCTAssertEqual(b.hitCount, 4)
         XCTAssertEqual(b.runningMeanMs!, 3, accuracy: 1e-9)
     }
@@ -36,9 +42,6 @@ final class HitRingBufferTests: XCTestCase {
         for i in 0..<10 { b.push(hit(i, ms: 1)) }
         XCTAssertEqual(b.unreadCount, 4)
         XCTAssertEqual(b.drain().map(\.beatIndex), [6, 7, 8, 9])
-        // Stats still count every hit.
-        XCTAssertEqual(b.hitCount, 10)
-        XCTAssertEqual(b.runningMeanMs!, 1, accuracy: 1e-9)
     }
 
     func testConcurrentWriterAndDrainer() {
@@ -56,7 +59,6 @@ final class HitRingBufferTests: XCTestCase {
             received += b.drain().map(\.beatIndex)
             if writerDone && b.unreadCount == 0 { break }
         }
-        XCTAssertEqual(b.hitCount, total)
         // Strictly increasing: never reordered or duplicated (some may be dropped on overflow).
         XCTAssertTrue(zip(received, received.dropFirst()).allSatisfy { $0 < $1 })
         XCTAssertEqual(received.last, total - 1)

@@ -10,7 +10,7 @@ public final class HitRingBuffer: LiveHitFeed, @unchecked Sendable {
     private var storage: [LiveHit?]
     private var writeIndex = 0   // total written
     private var readIndex = 0    // total drained
-    private var sumMs = 0.0
+    private var meanMs: Double?
     private var count = 0
 
     public let capacity: Int
@@ -26,8 +26,15 @@ public final class HitRingBuffer: LiveHitFeed, @unchecked Sendable {
             storage[writeIndex % capacity] = hit
             writeIndex += 1
             if writeIndex - readIndex > capacity { readIndex = writeIndex - capacity }
-            sumMs += Double(hit.offsetMs)
-            count += 1
+        }
+    }
+
+    /// Sets the running stats. Kept apart from `push` because the live matcher
+    /// can revise earlier matches, so they aren't a sum over the pushed hits.
+    public func setRunning(meanMs: Double?, count: Int) {
+        lock.withLock {
+            self.meanMs = meanMs
+            self.count = count
         }
     }
 
@@ -45,7 +52,7 @@ public final class HitRingBuffer: LiveHitFeed, @unchecked Sendable {
     }
 
     public var runningMeanMs: Double? {
-        lock.withLock { count > 0 ? sumMs / Double(count) : nil }
+        lock.withLock { meanMs }
     }
 
     public var hitCount: Int { lock.withLock { count } }

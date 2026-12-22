@@ -51,19 +51,6 @@ public struct AlignmentMatcher: Matcher {
         self.trimLeadingMisses = trimLeadingMisses
     }
 
-    private struct Node {
-        var cost: Double
-        var lastOffsetMs: Double?
-        var trace: Int   // index into the arena, -1 = none
-    }
-
-    private struct Step {
-        let hit: Int
-        let ordinal: Int?   // nil = extra
-        let offsetMs: Double
-        let parent: Int
-    }
-
     public func match(hits rawHits: [DetectedHit], timeline: ExpectedTimeline, scoredRange: Range<Int>) -> MatchResult {
         let p = parameters
         let grid = timeline.grid
@@ -79,50 +66,16 @@ public struct AlignmentMatcher: Matcher {
         let normalEnd = timeline.time(ofOrdinal: last) + 0.5 * timeline.gap(around: last).next
         let extendedEnd = timeline.time(ofOrdinal: last) + geometry.gate(last) * timeline.gap(around: last).next
 
-        let start = first - 1   // state "nothing matched yet"
-        var states: [Int: Node] = [start: Node(cost: 0, lastOffsetMs: nil, trace: -1)]
-        var arena: [Step] = []
-
+        var search = AlignmentSearch(geometry: geometry, range: scoredRange, trimLeadingMisses: trimLeadingMisses,
+                                     recordsTrace: true)
         for (i, h) in hits.enumerated() where h.time >= windowStart && h.time <= extendedEnd {
-            let cands = geometry.candidates(for: h.time, in: scoredRange)
-            var next: [Int: Node] = [:]
-            func relax(_ j: Int, _ cost: Double, _ last: Double?, _ step: Step) {
-                if let cur = next[j], cur.cost <= cost { return }
-                arena.append(step)
-                next[j] = Node(cost: cost, lastOffsetMs: last, trace: arena.count - 1)
-            }
-            for (j, node) in states {
-                relax(j, node.cost + p.extraPenalty, node.lastOffsetMs,
-                      Step(hit: i, ordinal: nil, offsetMs: 0, parent: node.trace))
-                for c in cands where c > j {
-                    guard let e = geometry.emission(hitTime: h.time, ordinal: c) else { continue }
-                    let skipped = j == start ? (trimLeadingMisses ? 0 : c - first) : c - j - 1
-                    var cost = node.cost + e.cost + Double(skipped) * p.missPenalty
-                    if let lastMs = node.lastOffsetMs {
-                        let z = (e.offsetMs - lastMs) / (p.smoothnessSigmaMs * Double(c - j).squareRoot())
-                        cost += z * z
-                    }
-                    relax(c, cost, e.offsetMs, Step(hit: i, ordinal: c, offsetMs: e.offsetMs, parent: node.trace))
-                }
-            }
-            if next.count > p.maxStates {
-                let kept = next.sorted { $0.value.cost < $1.value.cost }.prefix(p.maxStates)
-                next = Dictionary(uniqueKeysWithValues: kept.map { ($0.key, $0.value) })
-            }
-            states = next
+            search.ingest(hitTime: h.time, index: i)
         }
 
-        // Trailing notes after the last match are misses too.
-        let best = states.min { a, b in
-            func total(_ e: (key: Int, value: Node)) -> Double {
-                e.value.cost + Double(last - e.key) * p.missPenalty
-            }
-            return total(a) < total(b) || (total(a) == total(b) && a.key < b.key)
-        }!
         var offsets: [Int: Double] = [:]
-        var t = best.value.trace
+        var t = search.best(lastOrdinal: last).trace
         while t >= 0 {
-            let s = arena[t]
+            let s = search.arena[t]
             if let n = s.ordinal {
                 offsets[n] = s.offsetMs
                 outcomes[s.hit] = .matched(ordinal: n, offsetMs: s.offsetMs)
@@ -140,8 +93,103 @@ public struct AlignmentMatcher: Matcher {
     }
 }
 
+/// The forward pass of the alignment, one hit at a time. `AlignmentMatcher`
+/// runs it over a whole session and walks the trace back; `LiveTracker` keeps
+/// one running and reads the best path so far.
+struct AlignmentSearch: Sendable {
+    struct Node: Sendable {
+        var cost: Double
+        var lastOffsetMs: Double?
+        /// Matched hits on this path, and the sum of their offsets.
+        var count = 0
+        var sumMs = 0.0
+        /// The newest hit was matched (to this state's ordinal), not left as an extra.
+        var matchedNewest = false
+        var trace = -1   // index into the arena, -1 = none
+    }
+
+    struct Step: Sendable {
+        let hit: Int
+        let ordinal: Int?   // nil = extra
+        let offsetMs: Double
+        let parent: Int
+    }
+
+    let geometry: NoteGeometry
+    let range: Range<Int>
+    let trimLeadingMisses: Bool
+    /// Off for live use, where only the running totals are needed.
+    let recordsTrace: Bool
+    /// Best path per "last matched ordinal"; `range.lowerBound - 1` = nothing matched yet.
+    private(set) var states: [Int: Node]
+    private(set) var arena: [Step] = []
+
+    init(geometry: NoteGeometry, range: Range<Int>, trimLeadingMisses: Bool, recordsTrace: Bool) {
+        self.geometry = geometry
+        self.range = range
+        self.trimLeadingMisses = trimLeadingMisses
+        self.recordsTrace = recordsTrace
+        states = [range.lowerBound - 1: Node(cost: 0)]
+    }
+
+    mutating func ingest(hitTime: Double, index: Int = 0) {
+        let p = geometry.parameters
+        let first = range.lowerBound
+        let start = first - 1
+        let cands = geometry.candidates(for: hitTime, in: range)
+        var next: [Int: Node] = [:]
+        func relax(_ j: Int, _ node: Node, ordinal: Int?, offsetMs: Double) {
+            if let cur = next[j], cur.cost <= node.cost { return }
+            var node = node
+            if recordsTrace {
+                arena.append(Step(hit: index, ordinal: ordinal, offsetMs: offsetMs, parent: node.trace))
+                node.trace = arena.count - 1
+            }
+            next[j] = node
+        }
+        for (j, node) in states {
+            var extra = node
+            extra.cost += p.extraPenalty
+            extra.matchedNewest = false
+            relax(j, extra, ordinal: nil, offsetMs: 0)
+            for c in cands where c > j {
+                guard let e = geometry.emission(hitTime: hitTime, ordinal: c) else { continue }
+                let skipped = j == start ? (trimLeadingMisses ? 0 : c - first) : c - j - 1
+                var matched = node
+                matched.cost += e.cost + Double(skipped) * p.missPenalty
+                if let lastMs = node.lastOffsetMs {
+                    let z = (e.offsetMs - lastMs) / (p.smoothnessSigmaMs * Double(c - j).squareRoot())
+                    matched.cost += z * z
+                }
+                matched.lastOffsetMs = e.offsetMs
+                matched.count += 1
+                matched.sumMs += e.offsetMs
+                matched.matchedNewest = true
+                relax(c, matched, ordinal: c, offsetMs: e.offsetMs)
+            }
+        }
+        if next.count > p.maxStates {
+            let kept = next.sorted { $0.value.cost < $1.value.cost }.prefix(p.maxStates)
+            next = Dictionary(uniqueKeysWithValues: kept.map { ($0.key, $0.value) })
+        }
+        states = next
+    }
+
+    /// The cheapest path, counting notes after its last match up to `lastOrdinal` as misses.
+    func best(lastOrdinal: Int) -> (ordinal: Int, node: Node, trace: Int) {
+        func total(_ e: (key: Int, value: Node)) -> Double {
+            e.value.cost + Double(max(0, lastOrdinal - e.key)) * geometry.parameters.missPenalty
+        }
+        let b = states.min { a, b in
+            let ta = total(a), tb = total(b)
+            return ta < tb || (ta == tb && a.key < b.key)
+        }!
+        return (b.key, b.value, b.value.trace)
+    }
+}
+
 /// Per-note gates, spreads and candidate windows shared by the batch and live matchers.
-struct NoteGeometry {
+struct NoteGeometry: Sendable {
     let timeline: ExpectedTimeline
     let parameters: AlignmentParameters
 

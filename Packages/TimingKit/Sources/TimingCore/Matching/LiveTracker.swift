@@ -7,64 +7,46 @@ public struct LiveMatch: Hashable, Sendable {
     public let note: ExpectedNote
 }
 
-/// Incremental matcher for the live screen. Each hit is matched immediately to
-/// the note nearest its *predicted* time (expected time + an EMA of recent
-/// offsets), never to a note at or before the last one matched. This follows
-/// drift through silent stages. The final summary is re-scored with
-/// `AlignmentMatcher`, so it can differ slightly from the last live value.
+/// Incremental matcher for the live screen. It runs the same alignment as
+/// `AlignmentMatcher` one hit at a time and reports the best path so far, so
+/// the running mean agrees with the summary. A sound between beats that first
+/// looked like a hit stops counting once the real hit arrives. (Committing to
+/// each hit as it came let strays take the next beat and push the live mean
+/// over 100 ms away from the summary.)
 public struct LiveTracker: Sendable {
     public let timeline: ExpectedTimeline
-    public var parameters: AlignmentParameters
-    /// EMA weight of the newest offset.
-    public var alpha: Double
+    private var search: AlignmentSearch
+    private let windowStart: Double
+    private var lastHitTime = -Double.infinity
 
-    public private(set) var lastOrdinal: Int?
-    public private(set) var predictedOffsetMs: Double = 0
-    public private(set) var count: Int = 0
-    private var sumMs: Double = 0
+    /// Hits matched on the best path so far.
+    public private(set) var count = 0
+    /// Mean offset of those hits.
+    public private(set) var meanMs: Double?
 
-    public init(timeline: ExpectedTimeline, parameters: AlignmentParameters = .default, alpha: Double = 0.3) {
+    public init(timeline: ExpectedTimeline, parameters: AlignmentParameters = .default) {
         self.timeline = timeline
-        self.parameters = parameters
-        self.alpha = alpha
+        search = AlignmentSearch(geometry: NoteGeometry(timeline: timeline, parameters: parameters),
+                                 range: 0..<max(1, timeline.endOrdinal ?? Int.max),
+                                 trimLeadingMisses: true, recordsTrace: false)
+        windowStart = timeline.time(ofOrdinal: 0) - 0.5 * timeline.gap(around: 0).prev
     }
 
-    /// Mean offset of the hits matched so far.
-    public var meanMs: Double? { count > 0 ? sumMs / Double(count) : nil }
-
     /// Returns the match, or nil for count-in hits, hits past the mode's end,
-    /// and extras (double triggers, strays).
+    /// and extras (double triggers, strays). `meanMs` and `count` can change
+    /// even when this returns nil. Hits must arrive in time order.
     public mutating func ingest(_ hit: DetectedHit) -> LiveMatch? {
-        guard hit.time.isFinite else { return nil }
-        let grid = timeline.grid
-        let geometry = NoteGeometry(timeline: timeline, parameters: parameters)
-        // Count-in: before the first note's window.
-        guard hit.time >= timeline.time(ofOrdinal: 0) - 0.5 * timeline.gap(around: 0).prev else { return nil }
+        // Same clean-up as `MatchPreprocessing`: drop non-finite times and near-duplicates.
+        guard hit.time.isFinite, hit.time >= windowStart,
+              hit.time - lastHitTime >= timeline.grid.samples(ms: 1) else { return nil }
+        lastHitTime = hit.time
+        search.ingest(hitTime: hit.time)
 
-        let predicted = hit.time - grid.samples(ms: predictedOffsetMs)
-        let center = timeline.nearestOrdinal(to: predicted)
-        let range = 0..<(timeline.endOrdinal ?? max(1, center + 64))
-        guard !range.isEmpty else { return nil }
-        let cands = geometry.candidates(for: predicted, in: range)
-
-        var best: (n: Int, d: Double)?
-        for n in cands {
-            let d = abs(predicted - timeline.time(ofOrdinal: n))
-            if best == nil || d < best!.d { best = (n, d) }
-        }
-        guard let b = best else { return nil }
-        // The nearest note to the prediction is already taken: double trigger or stray.
-        if let last = lastOrdinal, b.n <= last { return nil }
-        guard let e = geometry.emission(hitTime: hit.time, ordinal: b.n) else { return nil }
-        // Also gate around the prediction, so a stray mid-gap hit isn't taken in supported stages.
-        let g = timeline.gap(around: b.n)
-        let predOff = predicted - timeline.time(ofOrdinal: b.n)
-        guard abs(predOff) <= geometry.gate(b.n) * (predOff < 0 ? g.prev : g.next) + 1e-9 else { return nil }
-
-        lastOrdinal = b.n
-        predictedOffsetMs = count == 0 ? e.offsetMs : alpha * e.offsetMs + (1 - alpha) * predictedOffsetMs
-        count += 1
-        sumMs += e.offsetMs
-        return LiveMatch(ordinal: b.n, offsetMs: e.offsetMs, note: timeline.note(ordinal: b.n))
+        // Only notes whose window has closed can count as missed yet.
+        let best = search.best(lastOrdinal: timeline.scoredRange(stopTime: hit.time).upperBound - 1)
+        count = best.node.count
+        meanMs = count > 0 ? best.node.sumMs / Double(count) : nil
+        guard best.node.matchedNewest, let offset = best.node.lastOffsetMs else { return nil }
+        return LiveMatch(ordinal: best.ordinal, offsetMs: offset, note: timeline.note(ordinal: best.ordinal))
     }
 }

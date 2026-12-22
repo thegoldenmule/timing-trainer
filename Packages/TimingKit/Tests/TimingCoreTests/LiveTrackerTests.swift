@@ -57,4 +57,42 @@ final class LiveTrackerTests: XCTestCase {
         XCTAssertEqual(t.count, r.offsetsByOrdinal.count)
         XCTAssertEqual(t.meanMs!, final, accuracy: 1)
     }
+
+    private func assertMatchesFinal(_ tl: ExpectedTimeline, _ hs: [DetectedHit], notes: Int, mean: Double,
+                                    file: StaticString = #filePath, line: UInt = #line) {
+        let (t, _) = run(tl, hs)
+        let r = AlignmentMatcher().match(hits: hs, timeline: tl, scoredRange: 0..<notes)
+        let final = OffsetStats.compute(Array(r.offsetsByOrdinal.values))!
+        XCTAssertEqual(t.count, final.count, file: file, line: line)
+        XCTAssertEqual(t.meanMs!, final.meanMs, accuracy: 1e-6, file: file, line: line)
+        XCTAssertEqual(t.meanMs!, mean, accuracy: 1e-6, file: file, line: line)
+    }
+
+    /// A stray sound shortly before a beat must not take the beat from the real hit.
+    func testStraysBeforeTheBeatDoNotStealIt() {
+        let tl = makeTimeline()
+        let real = hits(tl, 0..<64) { _ in 7 }
+        for ms in [-240.0, -150, -100, 100, 150, 240] {
+            assertMatchesFinal(tl, real + hits(tl, 0..<64) { _ in ms }, notes: 64, mean: 7)
+            assertMatchesFinal(tl, real + hits(tl, 0..<64) { $0 % 4 == 0 ? ms : nil }, notes: 64, mean: 7)
+            assertMatchesFinal(tl, real + hits(tl, 0..<1) { _ in ms }, notes: 64, mean: 7)
+        }
+    }
+
+    /// Several extra onsets per beat (as seen on a device) used to pull the live
+    /// mean past -100 ms while the summary stayed near zero.
+    func testNoisyInputTracksTheSummaryThroughout() {
+        let tl = makeTimeline()
+        var rng = TestRNG(state: 3)
+        var hs = hits(tl, 0..<64) { _ in rng.gaussian(sd: 8) }
+        for _ in 0..<2 { hs += hits(tl, 0..<64) { _ in 60 + 380 * rng.unit() } }
+        hs.sort { $0.time < $1.time }
+        var t = LiveTracker(timeline: tl)
+        for (i, h) in hs.enumerated() {
+            _ = t.ingest(h)
+            if i >= 30 { XCTAssertLessThan(abs(t.meanMs!), 15, "after hit \(i)") }
+        }
+        let r = AlignmentMatcher().match(hits: hs, timeline: tl, scoredRange: 0..<64)
+        XCTAssertEqual(t.meanMs!, OffsetStats.compute(Array(r.offsetsByOrdinal.values))!.meanMs, accuracy: 2)
+    }
 }

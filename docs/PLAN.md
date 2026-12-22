@@ -15,7 +15,7 @@ change.
 | Latency | One measured round-trip residual `R` per audio route, applied to onsets before matching. The detector used for calibration and for hits is the same, so its fixed delay cancels. |
 | Click vs expected | `ClickSchedule` decides what is *heard*. `ExpectedTimeline` decides what is *expected* (from the pattern). Nothing assumes hits land on clicks. |
 | Count-in | One bar of clicks before beat 0, never scored. (Added to VISION.md.) |
-| Matching | `NearestMatcher` first (greedy, ±half-gap windows). `AlignmentMatcher` (monotonic Viterbi-style, tracks drift through silence) produces the final summary. `LiveTracker` gives instant per-hit offsets for the live screen; the summary may differ slightly from the last live value. |
+| Matching | `NearestMatcher` first (greedy, ±half-gap windows). `AlignmentMatcher` (monotonic Viterbi-style, tracks drift through silence) produces the final summary. `LiveTracker` runs the same alignment one hit at a time for the live screen, so the running mean agrees with the summary (earlier matches can be revised as hits arrive). |
 | Verdict | `T = max(8 ms, 1.5% of a beat)`. Rushing if mean < −T and significant; dragging if > +T; otherwise locked in; fewer than 8 matched hits = not enough data. |
 | Accuracy colors | `AccuracyBand` from \|offset\|: ≤10 ms on beat (green), ≤25 slightly off (amber), ≤50 off (orange), >50 way off (red). Constants in one struct, pure logic in TimingCore. |
 | Confetti (`isTight`) | ≥32 matched hits, ≥30 s, \|mean\| ≤ 5 ms, sd ≤ 12 ms, misses and extras ≤ 5% each; Dropout also needs every reached stage \|mean\| ≤ 15 ms and the silence stage reached. Tunable constants. |
@@ -108,13 +108,17 @@ written here but can only be compiled on a Mac.
 | E alignment + live tracking | done (merged); MatchingWorker uses AlignmentMatcher + LiveTracker by default |
 | F session plumbing | done (merged); the simulator runs on `SimulatedSessionEngine` |
 | G Summary + History UI | done; checked in the simulator |
-| D iOS audio + real engine | compiles for device, never run on one; see `docs/DEVICE_TESTING.md` |
+| D iOS audio + real engine | runs on a device; detection has problems (see Known gaps) and `docs/DEVICE_TESTING.md` |
 
-Package: 112 tests passing on macOS (`swift test --parallel`).
+Package: 115 tests passing on macOS (`swift test --parallel`).
 
 ### Known gaps
-- `AudioIO` has never run on a device: calibration, hit detection and real
-  latency are unverified. Next step: `docs/DEVICE_TESTING.md`.
+- **Click bleed on a device:** in the first three saved sessions (iPhone 17e,
+  speaker), many scored "hits" sit within 0.3 ms of the click with almost no
+  spread, which is the app hearing itself. They pull the averages toward 0.
+- **Too many onsets on a device:** the same sessions have 1-5 extra onsets per
+  beat. The cause is unknown: saved sessions don't keep hit levels or audio.
+- The rest of `docs/DEVICE_TESTING.md` hasn't been worked through.
 
 ### Changes from the plan made while building
 - **Onset detection** compares hop energy with energy 2–3 hops earlier (the
