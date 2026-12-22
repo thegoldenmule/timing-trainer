@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Support | Dropout: Drum Trainer</title>
+<meta name="description" content="Help with Dropout: Drum Trainer: calibration, missed taps, the microphone and what the numbers mean.">
+<meta name="theme-color" content="#020617">
+<meta name="color-scheme" content="dark">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+  :root {
+    --bg: #020617;
+    --surface: #0b1120;
+    --line: #1e293b;
+    --text: #f8fafc;
+    --body: #cbd5e1;
+    --muted: #94a3b8;
+    --purple: #a855f7;
+    --teal: #14b8a6;
+    --green: #22c55e;
+    --early: #38a3f5;
+    --late: #df7a52;
+    color-scheme: dark;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; }
+  html { background: var(--bg); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body {
+    max-width: 716px;
+    margin-inline: auto;
+    padding: max(14px, env(safe-area-inset-top)) max(22px, env(safe-area-inset-right)) max(32px, env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-left));
+    background: var(--bg);
+    color: var(--body);
+    font: 17px/1.6 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+    overflow-wrap: break-word;
+  }
+  .home { display: inline-flex; align-items: center; gap: 10px; padding: 7px 0; color: var(--text); font-size: 16px; font-weight: 900; letter-spacing: -.01em; text-decoration: none; }
+  .home img { width: 30px; height: 30px; border-radius: 7px; display: block; }
+  h1 { margin-top: clamp(28px, 7vw, 64px); color: var(--text); font-size: clamp(38px, 9vw, 60px); font-weight: 900; line-height: 1.05; letter-spacing: -.035em; }
+  h1::after { content: ""; display: block; width: 72px; height: 5px; margin-top: 20px; border-radius: 3px; background: linear-gradient(90deg, var(--purple), var(--teal), var(--green)); }
+  h2 { margin-top: 40px; color: var(--text); font-size: 21px; font-weight: 800; line-height: 1.3; letter-spacing: -.015em; }
+  p, ul { margin-top: 12px; text-wrap: pretty; }
+  ul { padding-left: 1.2em; }
+  li + li { margin-top: 6px; }
+  li::marker { color: var(--teal); }
+  strong { color: var(--text); font-weight: 700; }
+  .lead { margin-top: 24px; color: var(--text); font-size: 20px; line-height: 1.5; }
+  .small { color: var(--muted); font-size: 15px; }
+  main a { color: #5eead4; text-underline-offset: 3px; }
+  a:focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; border-radius: 4px; }
+  footer { display: flex; flex-wrap: wrap; gap: 4px 24px; margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 15px; }
+  footer a { padding: 8px 0; color: var(--muted); text-decoration: none; }
+  footer a:hover, .home:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .scale { display: grid; grid-template-columns: 1fr 1fr 1fr; margin: 20px 0 4px; padding: 0; list-style: none; text-align: center; font-size: 15px; line-height: 1.35; border-top: 3px solid var(--line); }
+  .scale li { position: relative; margin: 0; padding: 18px 6px 0; }
+  .scale li::before { content: ""; position: absolute; top: -9px; left: 50%; width: 15px; height: 15px; margin-left: -7.5px; border-radius: 50%; background: var(--c); box-shadow: 0 0 16px var(--c); }
+  .scale b { display: block; color: var(--c); font-size: clamp(20px, 5.6vw, 26px); font-weight: 900; letter-spacing: -.02em; white-space: nowrap; }
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="./"><img src="icon.png" alt="" width="30" height="30">Dropout: Drum Trainer</a>
+</header>
+<main>
+<h1>Support</h1>
+  <p class="lead">Stuck, or found a bug? Email <a href="mailto:contact@thegoldenmule.com">contact@thegoldenmule.com</a>.</p>
+  <p>It helps to say which iPhone and iOS version you have, and what the screen said.</p>
+
+  <h2>What do the numbers mean?</h2>
+  <p>They show how far from the beat you played, in milliseconds (thousandths of a second).</p>
+  <ul class="scale">
+    <li style="--c: var(--early)"><b>−20 ms</b>Early: rushing</li>
+    <li style="--c: var(--green)"><b>0 ms</b>On the beat</li>
+    <li style="--c: var(--late)"><b>+20 ms</b>Late: dragging</li>
+  </ul>
+  <p>The big number during a test is the average of your last eight hits. “Locked in” means that average is within about 8 ms, or slightly more at slow tempos.</p>
+
+  <h2>Calibration can’t hear the click</h2>
+  <p>The app plays a few clicks through your iPhone’s speaker and listens for them. If it says “Couldn’t hear the clicks”:</p>
+  <ul>
+    <li>Turn the volume up.</li>
+    <li>Find a quieter spot, and don’t play until it has finished.</li>
+    <li>Make sure nothing covers the speaker or the microphone.</li>
+    <li>Unplug headphones and disconnect Bluetooth audio. The app has to hear its own click through the air, so neither is supported.</li>
+  </ul>
+  <p>Then tap the try again button. The app can’t run a test until calibration works.</p>
+
+  <h2>My taps aren’t registering</h2>
+  <ul>
+    <li>Put the iPhone close to what you’re hitting.</li>
+    <li>Use something with a sharp attack, like a stick on a practice pad. Soft or muffled taps can be missed.</li>
+    <li>Cut background noise. A hit has to stand out clearly from the room.</li>
+    <li>Keep going. The number appears once you’ve played about four hits in the last eight beats.</li>
+  </ul>
+  <p>If you stop a test with fewer than eight steady hits, or after playing fewer than a quarter of the beats, there’s no result. You go back to the start screen and the Start button shakes.</p>
+
+  <h2>I moved the phone or changed the volume</h2>
+  <p>Keep playing. The click sounds different from a new spot, so the app lines up to it again by itself and shows “Calibrating” while it does. If it says “Can’t hear click”, turn the volume up.</p>
+  <p>It needs to hear a few clicks to do this, so in the Dropout test mode, leave the phone where it is once the click thins out.</p>
+
+  <h2>The app says it needs the microphone</h2>
+  <p>Tap Open Settings and turn on Microphone, then go back to the app. You can also find it in your iPhone’s Settings, listed as Dropout.</p>
+
+  <h2>My test ended by itself</h2>
+  <p>A test ends if you leave the app, a call or alarm interrupts it, or you plug in or unplug headphones. If you had played enough, the result is still saved.</p>
+
+  <h2>How do I delete a test?</h2>
+  <p>Open History, touch and hold the test, then tap Delete. The <a href="privacy.html">privacy policy</a> explains what the app stores.</p>
+</main>
+<footer>
+  <a href="./">Home</a>
+  <a href="privacy.html">Privacy</a>
+</footer>
+</body>
+</html>

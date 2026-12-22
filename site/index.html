@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Timing Trainer: are you rushing or dragging?</title>
-<meta name="description" content="An iPhone app for drummers. It plays a click, listens through the mic, and shows how many milliseconds early or late each hit lands.">
+<title>Dropout: Drum Trainer | Rushing or dragging?</title>
+<meta name="description" content="A free iPhone app for drummers. It plays a click, listens through the mic, and shows how many milliseconds early or late each hit lands.">
 <meta name="theme-color" content="#020617">
 <meta name="color-scheme" content="dark">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Timing Trainer">
-<meta property="og:description" content="Rushing or dragging? An iPhone app that shows drummers how many milliseconds early or late each hit lands.">
+<meta property="og:title" content="Dropout: Drum Trainer">
+<meta property="og:description" content="Rushing or dragging? A free iPhone app that shows drummers how many milliseconds early or late each hit lands.">
 <meta property="og:url" content="https://thegoldenmule.com/timing-trainer/">
 <meta property="og:image" content="https://thegoldenmule.com/timing-trainer/screenshot.png">
 <meta property="og:image:width" content="736">
 <meta property="og:image:height" content="1600">
-<meta property="og:image:alt" content="The live screen of Timing Trainer, locked in at −8 ms">
+<meta property="og:image:alt" content="The live screen of Dropout: Drum Trainer, locked in at −8 ms">
 <meta name="twitter:card" content="summary">
 <link rel="icon" type="image/png" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
@@ -52,7 +52,7 @@
     flex-direction: column;
     min-height: max(100svh, 460px);
     height: max(100svh, 460px);
-    padding-block: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-bottom));
+    padding-block: max(14px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-bottom));
   }
   header {
     display: flex;
@@ -67,6 +67,11 @@
     font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase;
     color: var(--muted); text-align: right;
   }
+  .status span { white-space: nowrap; }
+  nav { position: relative; z-index: 2; display: flex; justify-content: center; gap: 8px; font-size: 13px; line-height: 20px; }
+  nav a { padding: 8px 10px; color: var(--muted); text-decoration: none; }
+  nav a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+  nav a:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; border-radius: 6px; }
   main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   h1 {
     padding: clamp(10px, 2svh, 28px) var(--pad) clamp(10px, 1.8svh, 24px);
@@ -208,6 +213,8 @@
     .notes { grid-template-columns: 1fr; padding-top: 14px; font-size: 15px; line-height: 1.4; text-align: center; text-wrap: balance; }
     .notes p + p { display: none; }
     .status { font-size: 10px; letter-spacing: .12em; }
+    .name { font-size: 16px; }
+    nav { padding-top: 4px; }
   }
 
   /* Wide: the phone sits at zero, early to its left, late to its right. */
@@ -263,6 +270,11 @@
     }
     .notes p { max-width: 25em; }
     .notes p + p { display: block; }
+    nav {
+      position: absolute;
+      left: calc(max(var(--pad), env(safe-area-inset-left)) - 10px);
+      bottom: max(clamp(2px, 2svh, 20px), env(safe-area-inset-bottom));
+    }
   }
   /* Short and wide (a phone on its side): notes move up under the headline. */
   @media (min-aspect-ratio: 5/4) and (min-width: 540px) and (max-height: 599px) {
@@ -275,6 +287,10 @@
     .name img { width: 26px; height: 26px; }
     .status { font-size: 10px; }
   }
+  @media (min-aspect-ratio: 5/4) and (min-width: 540px) and (max-width: 659px) {
+    .name .long { display: none; } /* the phone is in the way */
+  }
+  @media (max-width: 349px) { .name .long { display: none; } }
 
   /* One bar of count-in on load, then it holds still. */
   @media (prefers-reduced-motion: no-preference) {
@@ -288,8 +304,8 @@
 <body>
 <div class="page">
   <header>
-    <p class="name"><img src="icon.png" alt="" width="30" height="30">Timing Trainer</p>
-    <p class="status">iPhone app, in testing</p>
+    <p class="name"><img src="icon.png" alt="" width="30" height="30"><span>Dropout<span class="long">: Drum Trainer</span></span></p>
+    <p class="status"><span>iPhone app,</span> <span>in testing</span></p>
   </header>
   <main>
     <h1><span><span class="early">Rushing</span> or</span> <span class="late">dragging?</span></h1>
@@ -305,15 +321,19 @@
         </div>
         <span class="btn action"></span><span class="btn up"></span><span class="btn down"></span><span class="btn r side"></span>
         <div class="body">
-          <img src="screenshot.png" width="736" height="1600" fetchpriority="high" alt="Timing Trainer during a session at 100 BPM. It reads “Locked in, −8 ms” for the last 8 hits, above a glowing beat pulse, a waveform of clicks and drum hits, and a strip of dots showing how early or late each hit was.">
+          <img src="screenshot.png" width="736" height="1600" fetchpriority="high" alt="Dropout: Drum Trainer during a session at 100 BPM. It reads “Locked in, −8 ms” for the last 8 hits, above a glowing beat pulse, a waveform of clicks and drum hits, and a strip of dots showing how early or late each hit was.">
         </div>
       </div>
     </div>
     <div class="notes">
       <p><strong>Play along to the click.</strong> Your iPhone listens through its mic and shows how many milliseconds early or late each hit lands.</p>
-      <p><strong>Then lose the click.</strong> In Dropout mode it thins out to silence while you keep playing, and the app keeps scoring you.</p>
+      <p><strong>Then lose the click.</strong> In the Dropout test mode it thins out to silence while you keep playing, and the app keeps scoring you.</p>
     </div>
   </main>
+  <nav aria-label="More">
+    <a href="privacy.html">Privacy</a>
+    <a href="support.html">Support</a>
+  </nav>
 </div>
 </body>
 </html>
