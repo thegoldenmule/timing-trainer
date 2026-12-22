@@ -40,5 +40,5 @@ cd Packages/TimingKit && swift test
 - [`docs/PLAN.md`](docs/PLAN.md): build plan, decisions and known gaps
 - [`docs/TESTFLIGHT.md`](docs/TESTFLIGHT.md): building and uploading
 
-The website is in `site/` and publishes to GitHub Pages on every push that
-changes it.
+The website is in `site/`. Once this repo is public and Pages is turned on
+(source: GitHub Actions), it publishes on every push that changes it.

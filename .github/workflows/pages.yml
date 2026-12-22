@@ -17,6 +17,8 @@ concurrency:
 
 jobs:
   deploy:
+    # Pages isn't available for this repo while it's private.
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages
