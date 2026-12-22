@@ -11,6 +11,11 @@ scope.
 - **Always commit and push.** After each meaningful change, commit with a clear
   message and push to the remote right away. Sessions run in throwaway
   containers, so unpushed work is lost.
+- **Always upload to TestFlight.** After every change to the app, once it's
+  committed and pushed, upload a new build without asking (steps in
+  `docs/TESTFLIGHT.md`) and say which build number to install. It's the only
+  way the user can test. Docs-only changes don't need a build. Without a Mac,
+  say that the build still has to be uploaded.
 - Keep `VISION.md` current: when a decision changes the product (a new mode,
   a dropped feature, a new screen), update it in the same commit.
 - Don't build what `VISION.md` lists as out of scope or "later" unless asked.
