@@ -11,7 +11,9 @@ public struct SessionOnset: Hashable, Sendable {
     public var strengthDb: Double
     public var levelDb: Double
 
-    public var detectedHit: DetectedHit { DetectedHit(time: correctedSessionSample, strength: Float(levelDb)) }
+    public var detectedHit: DetectedHit { 
+        DetectedHit(time: correctedSessionSample, strength: Float(levelDb), levelDb: Float(levelDb), riseDb: Float(strengthDb))
+    }
 }
 
 /// Consumer side of the input path, run off the audio thread (e.g. every 5 ms):
@@ -31,6 +33,8 @@ public final class OnsetPipeline {
     public private(set) var clickArrivals: [Double] = []
     public var bleedModel: ClickBleedModel? { didSet { installGate() } }
     public var canceller: ClickCanceller?
+    /// Compares each click in the raw input with calibration.
+    public var monitor: ClickMonitor?
     public var rawObserver: ((UnsafeBufferPointer<Float>, Double) -> Void)?
     public private(set) var discontinuities = 0
     private var lastOverruns = 0
@@ -56,6 +60,7 @@ public final class OnsetPipeline {
     public func expectClicks(_ clicks: [ScheduledClick]) {
         expectClicks(atSessionSamples: clicks.map(\.sessionSample))
         canceller?.expect(clicks)
+        monitor?.expect(clicks)
     }
 
     private func installGate() {
@@ -84,10 +89,12 @@ public final class OnsetPipeline {
                 detector.reset()
                 auxiliaryDetectors.forEach { $0.reset() }
                 canceller?.reset()
+                monitor?.reset()
             }
             lastOverruns = overruns
             let raw = UnsafeBufferPointer(rebasing: scratch[0..<meta.frames])
             rawObserver?(raw, meta.inputSampleTime)
+            monitor?.process(raw, startFrame: meta.inputSampleTime, mapper: mapper, noiseFloorDb: detector.noiseFloorDb)
             if let c = canceller {
                 c.process(raw, startFrame: meta.inputSampleTime, mapper: mapper) { block, frame in detect(block, frame, into: &out) }
             } else {

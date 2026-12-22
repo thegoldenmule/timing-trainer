@@ -120,10 +120,12 @@ public final class SimulatedSessionEngine: SessionEngine, @unchecked Sendable {
         // A synthetic mic signal for the waveform, only in real time (tests
         // drive a manual clock through `sleep`, which this would disturb).
         let meter = MicLevelMeter(sampleRate: sampleRate)
+        let clickChecks = ClickCheckFeed()
         var micTask: Task<Void, Never>?
         if usesRealTime {
             micTask = Task.detached(priority: .utility) { [clock, seed] in
-                await Self.renderMic(meter: meter, hitLog: hitLog, mapping: mapping, clock: clock, seed: seed)
+                await Self.renderMic(meter: meter, hitLog: hitLog, schedule: schedule, clickChecks: clickChecks,
+                                     mapping: mapping, clock: clock, seed: seed)
             }
         }
         lock.withLock { running = Running(worker: worker, mapping: mapping, task: task, micTask: micTask) }
@@ -131,6 +133,7 @@ public final class SimulatedSessionEngine: SessionEngine, @unchecked Sendable {
         var live = LiveSession(schedule: schedule, startHostTime: start, hostTicksPerSecond: clock.ticksPerSecond,
                                outputLatencySamples: 0, feed: feed)
         live.mic = meter
+        if usesRealTime { live.clickChecks = clickChecks }
         return live
     }
 
@@ -178,14 +181,24 @@ public final class SimulatedSessionEngine: SessionEngine, @unchecked Sendable {
 
     /// Fills the meter in real time: a low noise floor plus a sharp, decaying
     /// burst at each simulated hit.
-    private static func renderMic(meter: MicLevelMeter, hitLog: SimulatedHitLog, mapping: SessionTimeMapping,
+    private static func renderMic(meter: MicLevelMeter, hitLog: SimulatedHitLog, schedule: ClickSchedule,
+                                  clickChecks: ClickCheckFeed, mapping: SessionTimeMapping,
                                   clock: any SessionClock, seed: UInt64) async {
         var rng = SeededRNG(seed: seed &+ 0x5EED)
         let dt = meter.bucketSeconds
+        var beat = -schedule.countInBeats
         var t = mapping.sample(forHostTime: clock.now) / mapping.sampleRate
         while !Task.isCancelled {
             try? await Task.sleep(nanoseconds: 16_000_000)
             let now = mapping.sample(forHostTime: clock.now) / mapping.sampleRate
+            // Each click is "heard" about 30 ms after it plays, right where it was calibrated.
+            while schedule.grid.time(ofBeat: Double(beat)) / mapping.sampleRate + 0.03 <= now {
+                if schedule.isAudible(beat: beat) {
+                    clickChecks.push(ClickCheck(beat: beat, result: .heard, offsetMs: Float(0.15 * rng.nextGaussian()),
+                                                gainDb: Float(0.3 * rng.nextGaussian()), correlation: 0.98), hostTime: clock.now)
+                }
+                beat += 1
+            }
             let hits = hitLog.recent().map { $0 / mapping.sampleRate }
             while t + dt <= now {
                 var peak = Float(0.015 + 0.01 * abs(rng.nextGaussian()))

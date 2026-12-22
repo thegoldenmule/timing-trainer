@@ -47,6 +47,10 @@ public struct HitRecord: Codable, Hashable, Sendable {
     /// Pattern position index.
     public var pos: UInt8
     public var onClick: Bool
+    /// Loudness (dBFS) and attack rise (dB) from the detector, for telling hits
+    /// from noise and click bleed. nil for misses and in older sessions.
+    public var levelDb: Float? = nil
+    public var riseDb: Float? = nil
 }
 
 public struct SessionSummary: Codable, Identifiable, Hashable, Sendable {
@@ -71,6 +75,8 @@ public struct SessionSummary: Codable, Identifiable, Hashable, Sendable {
     public var stages: [StageSummary]
     public var positions: [PositionSummary]
     public var hits: [HitRecord]
+    /// How the mic heard each of the app's clicks. nil in older sessions.
+    public var clickChecks: [ClickCheck]? = nil
 
     /// Dropout: first reached stage whose |mean| exceeds the verdict threshold or that lost the pulse.
     public func driftStartStageIndex(thresholds: ScoringThresholds = .default) -> Int? {

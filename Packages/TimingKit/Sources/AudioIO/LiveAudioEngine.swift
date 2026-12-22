@@ -111,6 +111,7 @@ public final class LiveAudioEngine: SessionEngine, @unchecked Sendable {
         let t0 = clock.now &+ MachHostClock.ticks(seconds: startLeadSeconds)
         let mapping = SessionTimeMapping(startHostTime: t0, ticksPerSecond: clock.ticksPerSecond, sampleRate: sr)
         let feed = HitRingBuffer()
+        let clickChecks = ClickCheckFeed()
         let worker = MatchingWorker(timeline: timeline, feed: feed, hostTime: { mapping.hostTime(forSample: $0) })
 
         let speaker = r.supportsLoopback
@@ -118,7 +119,12 @@ public final class LiveAudioEngine: SessionEngine, @unchecked Sendable {
         let pipeline = makePipeline(io: io, t0: t0, route: r, detector: detector)
         pipeline.latencySamples = record.residualSeconds * sr
         if speaker {
-            if let t = record.template { pipeline.canceller = ClickCanceller(template: t) }
+            if let t = record.template {
+                pipeline.canceller = ClickCanceller(template: t)
+                let monitor = ClickMonitor(template: t)
+                monitor.onCheck = { [clock] in clickChecks.push($0, hostTime: clock.now) }
+                pipeline.monitor = monitor
+            }
             pipeline.bleedModel = record.bleed
         }
 
@@ -138,7 +144,7 @@ public final class LiveAudioEngine: SessionEngine, @unchecked Sendable {
         if let end = timeline.endOrdinal, end > 0 {
             endSample = timeline.time(ofOrdinal: end - 1) + 0.5 * timeline.gap(around: end - 1).next + 0.1 * sr
         }
-        let newRun = SessionRun(io: io, pipeline: pipeline, scheduler: scheduler, worker: worker, mapping: mapping,
+        let newRun = SessionRun(io: io, pipeline: pipeline, scheduler: scheduler, worker: worker, clickChecks: clickChecks, mapping: mapping,
                                 route: r, latencySeconds: record.residualSeconds, endSample: endSample)
         await onQueue { self.run = newRun; self.startTimer(for: newRun) }
 
@@ -148,6 +154,7 @@ public final class LiveAudioEngine: SessionEngine, @unchecked Sendable {
         var live = LiveSession(schedule: schedule, startHostTime: t0, hostTicksPerSecond: clock.ticksPerSecond,
                                outputLatencySamples: outputLatency, feed: feed)
         live.mic = meter
+        if pipeline.monitor != nil { live.clickChecks = clickChecks }
         return live
     }
 
@@ -161,7 +168,7 @@ public final class LiveAudioEngine: SessionEngine, @unchecked Sendable {
             run.io.stop()
             let stopSample = run.mapping.sample(forHostTime: self.clock.now)
             return run.worker.finish(stopSample: stopSample, latencyMs: run.latencySeconds * 1000,
-                                     audioRoute: run.route.outputPort.name)
+                                     audioRoute: run.route.outputPort.name, clickChecks: run.clickChecks.all)
         }
     }
 
@@ -172,6 +179,7 @@ public final class LiveAudioEngine: SessionEngine, @unchecked Sendable {
         let pipeline: OnsetPipeline
         var scheduler: ClickScheduler
         let worker: MatchingWorker
+        let clickChecks: ClickCheckFeed
         let mapping: SessionTimeMapping
         let route: AudioRouteInfo
         let latencySeconds: Double
@@ -181,11 +189,12 @@ public final class LiveAudioEngine: SessionEngine, @unchecked Sendable {
         var finishedSent = false
 
         init(io: AVEngineIO, pipeline: OnsetPipeline, scheduler: ClickScheduler, worker: MatchingWorker,
-             mapping: SessionTimeMapping, route: AudioRouteInfo, latencySeconds: Double, endSample: Double?) {
+             clickChecks: ClickCheckFeed, mapping: SessionTimeMapping, route: AudioRouteInfo, latencySeconds: Double, endSample: Double?) {
             self.io = io
             self.pipeline = pipeline
             self.scheduler = scheduler
             self.worker = worker
+            self.clickChecks = clickChecks
             self.mapping = mapping
             self.route = route
             self.latencySeconds = latencySeconds

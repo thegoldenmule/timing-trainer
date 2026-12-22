@@ -95,7 +95,7 @@ public final class MatchingWorker: @unchecked Sendable {
     /// Scores everything recorded up to `stopSample` (session samples).
     /// Returns `.tooShort` below `minMatchedHits`. Further `ingest` calls are ignored.
     public func finish(stopSample: Double, id: UUID = UUID(), date: Date = Date(),
-                       latencyMs: Double = 0, audioRoute: String? = nil,
+                       latencyMs: Double = 0, audioRoute: String? = nil, clickChecks: [ClickCheck]? = nil,
                        thresholds: ScoringThresholds = .default) -> SessionOutcome {
         let recorded: [DetectedHit] = lock.withLock {
             finished = true
@@ -108,6 +108,8 @@ public final class MatchingWorker: @unchecked Sendable {
         let grid = timeline.grid
         let duration = max(0, (stopSample - Double(grid.originSample)) / grid.sampleRate)
         let meta = SessionMeta(id: id, date: date, durationSeconds: duration, latencyMs: latencyMs, audioRoute: audioRoute)
-        return .completed(Scorer.summarize(match: result, timeline: timeline, meta: meta, thresholds: thresholds))
+        var summary = Scorer.summarize(match: result, timeline: timeline, meta: meta, thresholds: thresholds)
+        summary.clickChecks = clickChecks
+        return .completed(summary)
     }
 }

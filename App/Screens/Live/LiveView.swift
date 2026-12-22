@@ -1,7 +1,7 @@
 import SessionKit
 import SwiftUI
 
-/// The live session: beat pulse, mic waveform, timing strip, one big number,
+/// The live session: beat pulse, mic waveform, click check, timing strip, one big number,
 /// and a stop button. Sessions only end when the user taps Stop.
 struct LiveView: View {
     let live: LiveSession
@@ -35,6 +35,10 @@ struct LiveView: View {
             Spacer(minLength: 12)
             MicWaveformView(meter: live.mic)
                 .padding(.horizontal, 24)
+            if let checks = live.clickChecks {
+                ClickCheckView(feed: checks, ticksPerSecond: live.hostTicksPerSecond)
+                    .padding(.top, 8)
+            }
             Spacer(minLength: 12)
             TimingStripView(reader: reader, clock: clock)
                 .padding(.horizontal, 24)

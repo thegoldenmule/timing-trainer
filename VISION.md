@@ -149,6 +149,12 @@ about 45% opacity.
      click in Dropout mode it shows only a faint ghost where the beat is.
    - A basic scrolling waveform of the mic input (the last few seconds), so
      you can see what the app hears, your hits and the click included.
+   - A small click check under the waveform: a tiny strip with a dot showing
+     where the mic heard the app's own click compared with calibration (center
+     = right where it should be), and one short label (`CLICK +0.1 MS`). It's
+     green while calibration holds and changes color and wording if the click
+     moves (`CLICK OFF`), changes volume (`CLICK LOUDER` / `CLICK QUIETER`) or
+     can't be heard (`CLICK NOT HEARD`), which mean: calibrate again.
    - A horizontal timing strip: the center line is "on the beat" and each hit
      drops a dot left (early) or right (late), colored by accuracy, fading out
      over a few seconds so you see the recent spread.

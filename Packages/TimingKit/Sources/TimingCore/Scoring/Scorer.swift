@@ -30,12 +30,12 @@ public enum Scorer {
                 let note = timeline.note(ordinal: n)
                 records.append(HitRecord(t: Float((h.time - origin) / grid.sampleRate), offsetMs: Float(ms), kind: .matched,
                                          stage: UInt8(clamping: note.stageIndex), pos: UInt8(clamping: note.patternIndex),
-                                         onClick: note.onClick))
+                                         onClick: note.onClick, levelDb: h.levelDb, riseDb: h.riseDb))
             case .extra:
                 let note = timeline.note(ordinal: timeline.nearestOrdinal(to: h.time))
                 records.append(HitRecord(t: Float((h.time - origin) / grid.sampleRate), offsetMs: nil, kind: .extra,
                                          stage: UInt8(clamping: note.stageIndex), pos: UInt8(clamping: note.patternIndex),
-                                         onClick: false))
+                                         onClick: false, levelDb: h.levelDb, riseDb: h.riseDb))
             case .ignored:
                 break
             }

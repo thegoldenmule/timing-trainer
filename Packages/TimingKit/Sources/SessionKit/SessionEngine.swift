@@ -79,6 +79,8 @@ public struct LiveSession: Sendable {
     public let feed: LiveHitFeed
     /// Rolling mic levels for the live waveform (nil if the engine has none).
     public var mic: MicLevelMeter?
+    /// How the mic hears the app's clicks (nil if the engine can't tell).
+    public var clickChecks: ClickCheckFeed?
 
     public init(grid: TempoGrid, startHostTime: UInt64, hostTicksPerSecond: Double, outputLatencySamples: Double,
                 countInBeats: Int, isAudible: @escaping @Sendable (Int) -> Bool,

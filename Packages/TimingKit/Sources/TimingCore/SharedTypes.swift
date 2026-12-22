@@ -17,9 +17,15 @@ public struct ClickEvent: Hashable, Sendable {
 public struct DetectedHit: Hashable, Sendable {
     public let time: Double
     public let strength: Float?
-    public init(time: Double, strength: Float? = nil) {
+    /// How far the attack rose above the sound just before it (dB), if measured.
+    public let riseDb: Float?
+    /// Loudness at the attack (dBFS), if measured.
+    public let levelDb: Float?
+    public init(time: Double, strength: Float? = nil, levelDb: Float? = nil, riseDb: Float? = nil) {
         self.time = time
         self.strength = strength
+        self.levelDb = levelDb
+        self.riseDb = riseDb
     }
 }
 
