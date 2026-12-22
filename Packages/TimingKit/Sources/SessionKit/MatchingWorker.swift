@@ -50,6 +50,7 @@ public final class MatchingWorker: @unchecked Sendable {
     public let feed: HitRingBuffer
     public let finalMatcher: any Matcher
     public let minMatchedHits: Int
+    public static let minPlayedFraction = 0.25
     private let hostTime: @Sendable (Double) -> UInt64
 
     private let lock = NSLock()
@@ -93,7 +94,8 @@ public final class MatchingWorker: @unchecked Sendable {
     public var recordedHitCount: Int { lock.withLock { hits.count } }
 
     /// Scores everything recorded up to `stopSample` (session samples).
-    /// Returns `.tooShort` below `minMatchedHits`. Further `ingest` calls are ignored.
+    /// Returns `.tooShort` below `minMatchedHits`, or if fewer than
+    /// `minPlayedFraction` of the notes were played (stray sounds, not playing). Further `ingest` calls are ignored.
     public func finish(stopSample: Double, id: UUID = UUID(), date: Date = Date(),
                        latencyMs: Double = 0, audioRoute: String? = nil, clickChecks: [ClickCheck]? = nil,
                        thresholds: ScoringThresholds = .default) -> SessionOutcome {
@@ -104,7 +106,9 @@ public final class MatchingWorker: @unchecked Sendable {
         let range = timeline.scoredRange(stopTime: stopSample)
         guard !range.isEmpty else { return .tooShort }
         let result = finalMatcher.match(hits: recorded, timeline: timeline, scoredRange: range)
-        guard result.offsetsByOrdinal.count >= minMatchedHits else { return .tooShort }
+        let matched = result.offsetsByOrdinal.count
+        guard matched >= minMatchedHits,
+              Double(matched) >= Self.minPlayedFraction * Double(matched + result.missedOrdinals.count) else { return .tooShort }
         let grid = timeline.grid
         let duration = max(0, (stopSample - Double(grid.originSample)) / grid.sampleRate)
         let meta = SessionMeta(id: id, date: date, durationSeconds: duration, latencyMs: latencyMs, audioRoute: audioRoute)

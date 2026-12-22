@@ -12,6 +12,7 @@ public final class HitRingBuffer: LiveHitFeed, @unchecked Sendable {
     private var readIndex = 0    // total drained
     private var meanMs: Double?
     private var count = 0
+    private var lastTimes: [UInt64] = []
 
     public let capacity: Int
 
@@ -25,6 +26,8 @@ public final class HitRingBuffer: LiveHitFeed, @unchecked Sendable {
         lock.withLock {
             storage[writeIndex % capacity] = hit
             writeIndex += 1
+            lastTimes.append(hit.hostTime)
+            if lastTimes.count > 4 { lastTimes.removeFirst() }
             if writeIndex - readIndex > capacity { readIndex = writeIndex - capacity }
         }
     }
@@ -54,6 +57,8 @@ public final class HitRingBuffer: LiveHitFeed, @unchecked Sendable {
     public var runningMeanMs: Double? {
         lock.withLock { meanMs }
     }
+
+    public var recentHitTimes: [UInt64] { lock.withLock { lastTimes } }
 
     public var hitCount: Int { lock.withLock { count } }
 

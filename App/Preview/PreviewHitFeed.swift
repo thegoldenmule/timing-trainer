@@ -8,12 +8,14 @@ final class PreviewHitFeed: LiveHitFeed, @unchecked Sendable {
     private var pending: [LiveHit] = []
     private var sum: Double = 0
     private var count = 0
+    private var times: [UInt64] = []
 
     func push(_ hit: LiveHit) {
         lock.lock(); defer { lock.unlock() }
         pending.append(hit)
         sum += Double(hit.offsetMs)
         count += 1
+        times = (times + [hit.hostTime]).suffix(4)
     }
 
     func drain() -> [LiveHit] {
@@ -26,6 +28,11 @@ final class PreviewHitFeed: LiveHitFeed, @unchecked Sendable {
     var runningMeanMs: Double? {
         lock.lock(); defer { lock.unlock() }
         return count == 0 ? nil : sum / Double(count)
+    }
+
+    var recentHitTimes: [UInt64] {
+        lock.lock(); defer { lock.unlock() }
+        return times
     }
 
     var hitCount: Int {

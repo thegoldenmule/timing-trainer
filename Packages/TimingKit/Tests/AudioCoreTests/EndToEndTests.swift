@@ -21,17 +21,16 @@ final class EndToEndTests: XCTestCase {
         if let g = sessionClickGain { scene.clickGainAtMic = g }
         if let n = sessionNoise { scene.noiseRMS = n }
         let io = try Sim.makeIO(scene)
-        let grid = TempoGrid(bpm: 120, sampleRate: fs, originSample: Int64(fs))   // beat 0 at 1 s
+        let grid = TempoGrid(bpm: 120, sampleRate: fs, originSample: Int64(2.5 * fs))   // beat 0 at 2.5 s, after a 4-beat count-in
         let source = ClosureClickSource { from, to in
             (from..<to).map { ClickEvent(beat: $0, sampleTime: Int64(grid.time(ofBeat: Double($0)).rounded()), accent: $0 % 4 == 0, stageIndex: $0 < 0 ? nil : 0) }
         }
         let beats = offsetsMs.count
-        var sched = ClickScheduler(grid: grid, source: source, firstBeat: -2, endBeat: beats, lookaheadSeconds: 1.5)
+        var sched = ClickScheduler(grid: grid, source: source, firstBeat: -4, endBeat: beats, lookaheadSeconds: 1.5)
         let detector = EnergyOnsetDetector(config: .hitPath(withClickNotches: clickGain > 0), sampleRate: fs)
         let p = Sim.pipeline(io, detector: detector)
         p.latencySamples = R
-        if clickGain > 0, let t = cal.template { p.canceller = ClickCanceller(template: t) }
-        p.bleedModel = clickGain > 0 ? cal.bleed : nil
+        if clickGain > 0, let t = cal.template { p.tracker = ClickTracker(calibrated: t) }
 
         var expected: [Int: Double] = [:]
         for (b, off) in offsetsMs.enumerated() {

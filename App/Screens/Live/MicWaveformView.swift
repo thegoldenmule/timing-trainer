@@ -2,8 +2,8 @@ import SessionKit
 import SwiftUI
 
 /// A basic scrolling waveform of the mic input: the last few seconds of peak
-/// levels, newest on the right, mirrored around a centre line and filled with
-/// the brand gradient. Shows what the mic hears, including the click.
+/// levels, newest on the right, mirrored around a centre line. The app's own
+/// click, the drummer's hits and other room sound each have their own color.
 struct MicWaveformView: View {
     let meter: MicLevelMeter?
 
@@ -31,22 +31,34 @@ struct MicWaveformView: View {
 
         guard let meter else { return }
         let slots = max(1, Int(seconds / meter.bucketSeconds))
-        let levels = meter.snapshot(maxCount: slots)
+        let levels = meter.labelledSnapshot(maxCount: slots)
         guard !levels.isEmpty else { return }
 
         // Bars are drawn right-aligned so the newest level sits at the right edge.
         let step = size.width / CGFloat(slots)
         let barWidth = max(1, step * 0.7)
         let startX = size.width - CGFloat(levels.count) * step
-        var bars = Path()
+        var bars: [MicLevelMeter.Source: Path] = [:]
+        var ticks = Path()
         for (i, level) in levels.enumerated() {
             // Square-root scale so quiet pad hits still show.
-            let h = max(1, CGFloat(level.squareRoot()) * (size.height / 2))
+            let h = max(1, CGFloat(level.level.squareRoot()) * (size.height / 2))
             let x = startX + CGFloat(i) * step
-            bars.addRect(CGRect(x: x, y: midY - h, width: barWidth, height: h * 2))
+            if level.clickStart { ticks.addRect(CGRect(x: x - 1, y: 0, width: 2.5, height: size.height)) }
+            bars[level.source, default: Path()].addRect(CGRect(x: x, y: midY - h, width: barWidth, height: h * 2))
         }
-        context.fill(bars, with: .linearGradient(Gradient(colors: Palette.brandColors),
-                                                 startPoint: CGPoint(x: 0, y: midY),
-                                                 endPoint: CGPoint(x: size.width, y: midY)))
+        // Each click keeps a full-height tick, so it shows even under a hit.
+        defer { context.fill(ticks, with: .color(ClickCheckView.clickColor)) }
+        for (source, path) in bars {
+            context.fill(path, with: .color(color(source)))
+        }
+    }
+
+    private func color(_ source: MicLevelMeter.Source) -> Color {
+        switch source {
+        case .room: Palette.textSecondary.opacity(0.35)
+        case .click: ClickCheckView.clickColor
+        case .hit: ClickCheckView.hitColor
+        }
     }
 }

@@ -9,8 +9,15 @@ public final class MicLevelMeter: @unchecked Sendable {
     public let bucketSeconds: Double
     public let capacity: Int
 
+    /// What made a stretch of sound, so the waveform can tell them apart.
+    public enum Source: UInt8, Sendable { case room, click, hit }
+
     private let lock = NSLock()
     private var ring: [Float]
+    private var sources: [Source]
+    private var clickStarts: [Bool]
+    private var total = 0                 // buckets finished
+    private var firstFrame = 0.0          // input frame of bucket 0
     private var writeIndex = 0
     private var count = 0
     private var framesPerBucket: Int
@@ -22,11 +29,15 @@ public final class MicLevelMeter: @unchecked Sendable {
         self.capacity = max(1, capacity)
         framesPerBucket = max(1, Int((sampleRate * bucketSeconds).rounded()))
         ring = [Float](repeating: 0, count: max(1, capacity))
+        sources = [Source](repeating: .room, count: max(1, capacity))
+        clickStarts = [Bool](repeating: false, count: max(1, capacity))
     }
 
     /// Adds raw mic samples. Not for the real-time audio thread (takes a lock).
-    public func push(_ samples: UnsafeBufferPointer<Float>) {
+    /// `startFrame` is the input frame of the first sample, for `mark`.
+    public func push(_ samples: UnsafeBufferPointer<Float>, startFrame: Double? = nil) {
         lock.withLock {
+            if let startFrame { firstFrame = startFrame - Double(total * framesPerBucket + partialFrames) }
             for x in samples {
                 let a = abs(x)
                 if a > partialPeak { partialPeak = a }
@@ -41,8 +52,33 @@ public final class MicLevelMeter: @unchecked Sendable {
     }
 
     /// Adds one finished bucket (used by the simulated engine).
-    public func appendBucket(_ peak: Float) {
-        lock.withLock { appendLocked(min(1, max(0, peak))) }
+    public func appendBucket(_ peak: Float, source: Source = .room, clickStart: Bool = false) {
+        lock.withLock { appendLocked(min(1, max(0, peak)), source, clickStart) }
+    }
+
+    /// Labels sound already pushed, from input frame `frame` on. A hit wins over a click.
+    public func mark(_ source: Source, atFrame frame: Double, frames: Int) {
+        lock.withLock {
+            let first = Int(((frame - firstFrame) / Double(framesPerBucket)).rounded(.down))
+            let last = Int(((frame + Double(frames) - firstFrame) / Double(framesPerBucket)).rounded(.down))
+            if source == .click, first >= total - count, first < total { clickStarts[first % capacity] = true }
+            for b in max(first, total - count)..<max(first, total - count, min(last + 1, total)) {
+                let i = b % capacity
+                if source.rawValue > sources[i].rawValue { sources[i] = source }
+            }
+        }
+    }
+
+    /// Like `snapshot(maxCount:)`, with what made each bucket and where clicks
+    /// start (kept even when a hit covers the click).
+    public func labelledSnapshot(maxCount: Int) -> [(level: Float, source: Source, clickStart: Bool)] {
+        lock.withLock {
+            let n = min(maxCount, count)
+            return (0..<n).map { k in
+                let i = (writeIndex - n + k + capacity) % capacity
+                return (ring[i], sources[i], clickStarts[i])
+            }
+        }
     }
 
     /// The most recent `maxCount` buckets, oldest first.
@@ -60,8 +96,11 @@ public final class MicLevelMeter: @unchecked Sendable {
         }
     }
 
-    private func appendLocked(_ v: Float) {
+    private func appendLocked(_ v: Float, _ source: Source = .room, _ clickStart: Bool = false) {
         ring[writeIndex] = v
+        sources[writeIndex] = source
+        clickStarts[writeIndex] = clickStart
+        total += 1
         writeIndex = (writeIndex + 1) % capacity
         count = min(count + 1, capacity)
     }

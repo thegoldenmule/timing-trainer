@@ -29,7 +29,9 @@ struct LiveStatusView: View {
                     .contentTransition(.numericText(countsDown: true))
                     .animation(.pop, value: remaining)
             } else {
-                let mean = throttle.value(feed.runningMeanMs, count: feed.hitCount)
+                // No number unless someone is playing: stray sounds aren't a performance.
+                let playing = feed.isPlaying(now: HostClock.now, beatTicks: clock.beatMs / 1000 * clock.live.hostTicksPerSecond)
+                let mean = playing ? throttle.value(feed.runningMeanMs, count: feed.hitCount) : nil
                 Eyebrow(eyebrow(beat: beat, mean: mean), color: eyebrowColor(mean: mean))
                 Text(mean.map { OffsetText.string(ms: $0) } ?? "\u{2013}")
                     .font(.stat(96))

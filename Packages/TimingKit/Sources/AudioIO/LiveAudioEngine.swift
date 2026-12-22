@@ -114,18 +114,20 @@ public final class LiveAudioEngine: SessionEngine, @unchecked Sendable {
         let clickChecks = ClickCheckFeed()
         let worker = MatchingWorker(timeline: timeline, feed: feed, hostTime: { mapping.hostTime(forSample: $0) })
 
+        // Raw mic input (polling thread, not real-time) for the live waveform.
+        let meter = MicLevelMeter(sampleRate: io.inputSampleRate)
         let speaker = r.supportsLoopback
         let detector = EnergyOnsetDetector(config: .hitPath(withClickNotches: speaker), sampleRate: sr)
         let pipeline = makePipeline(io: io, t0: t0, route: r, detector: detector)
         pipeline.latencySamples = record.residualSeconds * sr
+        pipeline.rawObserver = { block, frame in meter.push(block, startFrame: frame) }
         if speaker {
             if let t = record.template {
-                pipeline.canceller = ClickCanceller(template: t)
-                let monitor = ClickMonitor(template: t)
-                monitor.onCheck = { [clock] in clickChecks.push($0, hostTime: clock.now) }
-                pipeline.monitor = monitor
+                let tracker = ClickTracker(calibrated: t)
+                tracker.onCheck = { [clock] in clickChecks.push($0, hostTime: clock.now) }
+                tracker.onClickHeard = { meter.mark(.click, atFrame: $0, frames: $1) }
+                pipeline.tracker = tracker
             }
-            pipeline.bleedModel = record.bleed
         }
 
         var scheduler = ClickScheduler(grid: grid, source: ClosureClickSource { schedule.clicks(fromBeat: $0, toBeat: $1) },
@@ -134,9 +136,6 @@ public final class LiveAudioEngine: SessionEngine, @unchecked Sendable {
         let first = scheduler.tick(nowSample: 0, minLeadSamples: 0)
         io.schedule(first)
         pipeline.expectClicks(first)
-        // Raw mic input (polling thread, not real-time) for the live waveform.
-        let meter = MicLevelMeter(sampleRate: io.inputSampleRate)
-        pipeline.rawObserver = { block, _ in meter.push(block) }
         try io.startTransport(atHostTime: t0)
 
         // Dropout ends once the last note's window has closed.
@@ -144,7 +143,7 @@ public final class LiveAudioEngine: SessionEngine, @unchecked Sendable {
         if let end = timeline.endOrdinal, end > 0 {
             endSample = timeline.time(ofOrdinal: end - 1) + 0.5 * timeline.gap(around: end - 1).next + 0.1 * sr
         }
-        let newRun = SessionRun(io: io, pipeline: pipeline, scheduler: scheduler, worker: worker, clickChecks: clickChecks, mapping: mapping,
+        let newRun = SessionRun(io: io, pipeline: pipeline, scheduler: scheduler, worker: worker, clickChecks: clickChecks, meter: meter, mapping: mapping,
                                 route: r, latencySeconds: record.residualSeconds, endSample: endSample)
         await onQueue { self.run = newRun; self.startTimer(for: newRun) }
 
@@ -154,7 +153,7 @@ public final class LiveAudioEngine: SessionEngine, @unchecked Sendable {
         var live = LiveSession(schedule: schedule, startHostTime: t0, hostTicksPerSecond: clock.ticksPerSecond,
                                outputLatencySamples: outputLatency, feed: feed)
         live.mic = meter
-        if pipeline.monitor != nil { live.clickChecks = clickChecks }
+        if pipeline.tracker != nil { live.clickChecks = clickChecks }
         return live
     }
 
@@ -180,6 +179,7 @@ public final class LiveAudioEngine: SessionEngine, @unchecked Sendable {
         var scheduler: ClickScheduler
         let worker: MatchingWorker
         let clickChecks: ClickCheckFeed
+        let meter: MicLevelMeter
         let mapping: SessionTimeMapping
         let route: AudioRouteInfo
         let latencySeconds: Double
@@ -189,12 +189,13 @@ public final class LiveAudioEngine: SessionEngine, @unchecked Sendable {
         var finishedSent = false
 
         init(io: AVEngineIO, pipeline: OnsetPipeline, scheduler: ClickScheduler, worker: MatchingWorker,
-             clickChecks: ClickCheckFeed, mapping: SessionTimeMapping, route: AudioRouteInfo, latencySeconds: Double, endSample: Double?) {
+             clickChecks: ClickCheckFeed, meter: MicLevelMeter, mapping: SessionTimeMapping, route: AudioRouteInfo, latencySeconds: Double, endSample: Double?) {
             self.io = io
             self.pipeline = pipeline
             self.scheduler = scheduler
             self.worker = worker
             self.clickChecks = clickChecks
+            self.meter = meter
             self.mapping = mapping
             self.route = route
             self.latencySeconds = latencySeconds
@@ -235,6 +236,7 @@ public final class LiveAudioEngine: SessionEngine, @unchecked Sendable {
             run.pipeline.ingestOutputTimestamp(sessionSample: ts.sessionSample, hostTime: ts.hostTime)
         }
         let onsets = run.pipeline.poll()
+        for o in onsets { run.meter.mark(.hit, atFrame: o.inputFrame, frames: Int(0.06 * run.io.sampleRate)) }
         if !onsets.isEmpty { run.worker.ingest(onsets.map(\.detectedHit)) }
     }
 

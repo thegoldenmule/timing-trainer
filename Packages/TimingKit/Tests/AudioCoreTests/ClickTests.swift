@@ -8,7 +8,7 @@ final class ClickTests: XCTestCase {
     func testClickShape() {
         for sound in ClickSoundID.allCases {
             let c = ClickRenderer.render(sound, sampleRate: fs)
-            XCTAssertEqual(c.count, Int(0.025 * fs))
+            XCTAssertEqual(c.count, Int(ClickRenderer.lengthSeconds * fs))
             let peak = c.map(abs).max()!
             XCTAssertLessThanOrEqual(peak, 1)
             let firstHalf = c.firstIndex { abs($0) >= 0.5 * peak }!

@@ -39,6 +39,10 @@ public final class EnergyOnsetDetector: OnsetDetecting {
         /// The session (hit) path on the speaker route: notch the click.
         public static func hitPath(withClickNotches notch: Bool) -> Config {
             var c = Config()
+            // Hits near the phone are 30 dB or more above the room; talking,
+            // handling and other room sounds mostly stay under this.
+            c.levelMarginDb = 20
+            c.minStrengthDb = 10
             if notch { c.notchFrequencies = ClickRenderer.partials.map(\.frequency) }
             return c
         }

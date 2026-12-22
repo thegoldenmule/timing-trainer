@@ -20,9 +20,11 @@ public final class ClickCheckFeed: @unchecked Sendable {
 
     public var all: [ClickCheck] { lock.withLock { checks } }
 
-    /// The newest check with the host time it arrived, and the overall status.
-    public func snapshot() -> (latest: ClickCheck?, hostTime: UInt64, status: ClickStatus) {
+    /// The newest check with the host time it arrived, the
+    /// overall status, and where the last heard click landed after lining up.
+    public func snapshot() -> (latest: ClickCheck?, hostTime: UInt64, status: ClickStatus, offsetMs: Double) {
         let (recent, host) = lock.withLock { (Array(checks.suffix(12)), lastHost) }
-        return (recent.last, host, ClickStatus.from(recent))
+        let offset = recent.last { $0.result == .heard }?.offsetMs ?? 0
+        return (recent.last, host, ClickStatus.from(recent), Double(offset))
     }
 }

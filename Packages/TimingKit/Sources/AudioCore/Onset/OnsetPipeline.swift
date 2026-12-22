@@ -33,8 +33,11 @@ public final class OnsetPipeline {
     public private(set) var clickArrivals: [Double] = []
     public var bleedModel: ClickBleedModel? { didSet { installGate() } }
     public var canceller: ClickCanceller?
-    /// Compares each click in the raw input with calibration.
-    public var monitor: ClickMonitor?
+    /// Learns, removes and lines up the app's click (sessions). Replaces
+    /// `canceller` and `bleedModel` when set.
+    public var tracker: ClickTracker? {
+        didSet { detector.gate = tracker.map { t in { [weak t] in t?.gate(atFrame: $0) } } }
+    }
     public var rawObserver: ((UnsafeBufferPointer<Float>, Double) -> Void)?
     public private(set) var discontinuities = 0
     private var lastOverruns = 0
@@ -60,7 +63,7 @@ public final class OnsetPipeline {
     public func expectClicks(_ clicks: [ScheduledClick]) {
         expectClicks(atSessionSamples: clicks.map(\.sessionSample))
         canceller?.expect(clicks)
-        monitor?.expect(clicks)
+        tracker?.expect(clicks)
     }
 
     private func installGate() {
@@ -89,13 +92,16 @@ public final class OnsetPipeline {
                 detector.reset()
                 auxiliaryDetectors.forEach { $0.reset() }
                 canceller?.reset()
-                monitor?.reset()
+                tracker?.reset()
             }
             lastOverruns = overruns
             let raw = UnsafeBufferPointer(rebasing: scratch[0..<meta.frames])
             rawObserver?(raw, meta.inputSampleTime)
-            monitor?.process(raw, startFrame: meta.inputSampleTime, mapper: mapper, noiseFloorDb: detector.noiseFloorDb)
-            if let c = canceller {
+            if let t = tracker {
+                t.process(raw, startFrame: meta.inputSampleTime, mapper: mapper, noiseFloorDb: detector.noiseFloorDb) { block, frame in
+                    detect(block, frame, into: &out)
+                }
+            } else if let c = canceller {
                 c.process(raw, startFrame: meta.inputSampleTime, mapper: mapper) { block, frame in detect(block, frame, into: &out) }
             } else {
                 detect(raw, meta.inputSampleTime, into: &out)
@@ -108,7 +114,7 @@ public final class OnsetPipeline {
         for aux in auxiliaryDetectors { aux.process(block, startFrame: frame) { _ in } }
         detector.process(block, startFrame: frame) { onset in
             let s = mapper.sessionSample(forInputFrame: onset.frame)
-            out.append(SessionOnset(rawSessionSample: s, correctedSessionSample: s - latencySamples,
+            out.append(SessionOnset(rawSessionSample: s, correctedSessionSample: s - latencySamples - (tracker?.offsetSamples ?? 0),
                                     inputFrame: onset.frame, strengthDb: onset.strengthDb, levelDb: onset.levelDb))
         }
     }

@@ -2,20 +2,16 @@ import XCTest
 @testable import TimingCore
 
 final class ClickStatusTests: XCTestCase {
-    private func heard(_ ms: Float, _ db: Float = 0) -> ClickCheck { ClickCheck(beat: 0, result: .heard, offsetMs: ms, gainDb: db) }
+    private let heard = ClickCheck(beat: 0, result: .heard, offsetMs: 0, gainDb: 0)
     private let missing = ClickCheck(beat: 0, result: .missing)
     private let masked = ClickCheck(beat: 0, result: .masked)
 
     func testStatus() {
         XCTAssertEqual(ClickStatus.from([]), .waiting)
         XCTAssertEqual(ClickStatus.from([masked, masked]), .waiting)
-        XCTAssertEqual(ClickStatus.from([heard(0.5), masked, masked, masked]), .good(offsetMs: 0.5))
-        XCTAssertEqual(ClickStatus.from([heard(0), heard(9), heard(0)]), .good(offsetMs: 0), "one odd reading")
-        XCTAssertEqual(ClickStatus.from([heard(4), heard(4)]), .shifted(offsetMs: 4))
-        XCTAssertEqual(ClickStatus.from([heard(0, 6)]), .louder)
-        XCTAssertEqual(ClickStatus.from([heard(0, -6)]), .quieter)
-        XCTAssertEqual(ClickStatus.from([heard(0), missing, missing]), .good(offsetMs: 0))
-        XCTAssertEqual(ClickStatus.from([heard(0), missing, masked, missing, missing]), .notHeard)
+        XCTAssertEqual(ClickStatus.from([heard, masked, masked, masked]), .synced)
+        XCTAssertEqual(ClickStatus.from([heard, missing, missing]), .synced)
+        XCTAssertEqual(ClickStatus.from([heard, missing, masked, missing, missing]), .notHeard)
     }
 
     /// Sessions saved before levels and click checks existed still load.

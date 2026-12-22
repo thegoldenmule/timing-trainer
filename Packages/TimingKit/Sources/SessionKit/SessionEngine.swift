@@ -128,6 +128,18 @@ public protocol LiveHitFeed: AnyObject, Sendable {
     /// Running mean offset of matched hits so far, and count.
     var runningMeanMs: Double? { get }
     var hitCount: Int { get }
+    /// Host times of the last few matched hits (up to 4), oldest first.
+    var recentHitTimes: [UInt64] { get }
+}
+
+extension LiveHitFeed {
+    /// True while the drummer is actually playing: four matched hits within
+    /// `beats` beats. A few stray sounds don't count as playing.
+    public func isPlaying(now: UInt64, beatTicks: Double, beats: Double = 8) -> Bool {
+        let t = recentHitTimes
+        guard t.count >= 4, let first = t.first else { return false }
+        return now <= first || Double(now - first) <= beats * beatTicks
+    }
 }
 
 public enum EngineEvent: Hashable, Sendable {

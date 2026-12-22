@@ -12,6 +12,17 @@ final class MicLevelMeterTests: XCTestCase {
         XCTAssertEqual(m.snapshot(maxCount: 2), [0.1, 1.0])
     }
 
+    func testMarksSourcesByInputFrame() {
+        let m = MicLevelMeter(sampleRate: 1000, bucketSeconds: 0.01, capacity: 4)
+        [Float](repeating: 0.1, count: 60).withUnsafeBufferPointer { m.push($0, startFrame: 500) }   // buckets 0-5, keeps 2-5
+        m.mark(.click, atFrame: 525, frames: 14)   // buckets 2-3
+        m.mark(.hit, atFrame: 531, frames: 5)      // bucket 3
+        m.mark(.click, atFrame: 531, frames: 5)    // a hit wins
+        m.mark(.click, atFrame: 400, frames: 20)   // long gone
+        XCTAssertEqual(m.labelledSnapshot(maxCount: 9).map(\.source), [.click, .hit, .room, .room])
+        XCTAssertEqual(m.labelledSnapshot(maxCount: 9).map(\.clickStart), [true, true, false, false])
+    }
+
     func testPartialBucketCarriesOver() {
         let m = MicLevelMeter(sampleRate: 1000, bucketSeconds: 0.01, capacity: 8)
         [Float](repeating: 0.5, count: 7).withUnsafeBufferPointer { m.push($0) }

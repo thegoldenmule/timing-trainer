@@ -187,26 +187,34 @@ public final class SimulatedSessionEngine: SessionEngine, @unchecked Sendable {
         var rng = SeededRNG(seed: seed &+ 0x5EED)
         let dt = meter.bucketSeconds
         var beat = -schedule.countInBeats
+        var clicks: [Double] = []
         var t = mapping.sample(forHostTime: clock.now) / mapping.sampleRate
         while !Task.isCancelled {
             try? await Task.sleep(nanoseconds: 16_000_000)
             let now = mapping.sample(forHostTime: clock.now) / mapping.sampleRate
-            // Each click is "heard" about 30 ms after it plays, right where it was calibrated.
-            while schedule.grid.time(ofBeat: Double(beat)) / mapping.sampleRate + 0.03 <= now {
+            while schedule.grid.time(ofBeat: Double(beat)) / mapping.sampleRate <= now {
                 if schedule.isAudible(beat: beat) {
-                    clickChecks.push(ClickCheck(beat: beat, result: .heard, offsetMs: Float(0.15 * rng.nextGaussian()),
-                                                gainDb: Float(0.3 * rng.nextGaussian()), correlation: 0.98), hostTime: clock.now)
+                    clickChecks.push(ClickCheck(beat: beat, result: .heard, offsetMs: 0, gainDb: 0, correlation: 0.98,
+                                                correctionMs: 0), hostTime: clock.now)
+                    clicks.append(schedule.grid.time(ofBeat: Double(beat)) / mapping.sampleRate)
+                    if clicks.count > 8 { clicks.removeFirst() }
                 }
                 beat += 1
             }
             let hits = hitLog.recent().map { $0 / mapping.sampleRate }
             while t + dt <= now {
                 var peak = Float(0.015 + 0.01 * abs(rng.nextGaussian()))
+                var source = MicLevelMeter.Source.room
+                for c in clicks where c <= t + dt && t - c < 0.03 {
+                    peak = max(peak, Float(0.35 * exp(-max(0, t - c) / 0.01)))
+                    source = .click
+                }
                 for h in hits where h <= t + dt && t - h < 0.3 {
                     let age = max(0, t - h)
+                    if age < 0.12 { source = .hit }
                     peak = max(peak, Float(0.85 * exp(-age / 0.035)))
                 }
-                meter.appendBucket(peak)
+                meter.appendBucket(peak, source: source, clickStart: clicks.contains { $0 > t && $0 <= t + dt })
                 t += dt
             }
         }

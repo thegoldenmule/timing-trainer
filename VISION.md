@@ -31,6 +31,11 @@ To get honest millisecond numbers the app has to measure this.
 - The gap between when it scheduled each click and when it heard it is the
   round-trip latency. Average it and subtract it from every measured hit.
 - Store the calibration per audio route so it isn't needed every time.
+- **It keeps lining up while you play.** The app re-learns its own click from
+  the count-in on, removes it from what it hears, and sets 0 ms to where the
+  click is really heard. Your hits shift by the same amount, so changing the
+  volume or moving the phone doesn't skew the numbers.
+- **The app's click is never scored.** With nobody playing there is no result.
 - **The app must hear itself.** Calibration only works when the mic can hear
   the click, so the app plays through the phone's speaker. Headphones and
   Bluetooth aren't supported: the app refuses to calibrate or play on them.
@@ -149,12 +154,13 @@ about 45% opacity.
      click in Dropout mode it shows only a faint ghost where the beat is.
    - A basic scrolling waveform of the mic input (the last few seconds), so
      you can see what the app hears, your hits and the click included.
-   - A small click check under the waveform: a tiny strip with a dot showing
-     where the mic heard the app's own click compared with calibration (center
-     = right where it should be), and one short label (`CLICK +0.1 MS`). It's
-     green while calibration holds and changes color and wording if the click
-     moves (`CLICK OFF`), changes volume (`CLICK LOUDER` / `CLICK QUIETER`) or
-     can't be heard (`CLICK NOT HEARD`), which mean: calibrate again.
+   - The waveform colors tell sounds apart: the app's own click is purple, your
+     hits are green, and other room sound is gray. Each click also keeps a
+     full-height purple tick, so it shows even when a hit lands on top of it. A small legend under it shows
+     both, and flashes each time the app picks out its own click. It reads
+     `CLICK · 0 MS` once lined up, or `CAN'T HEAR CLICK`.
+   - The average only shows while you're playing (four hits in the last eight
+     beats). Otherwise it says `LISTENING`.
    - A horizontal timing strip: the center line is "on the beat" and each hit
      drops a dot left (early) or right (late), colored by accuracy, fading out
      over a few seconds so you see the recent spread.

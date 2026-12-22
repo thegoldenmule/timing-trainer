@@ -91,7 +91,9 @@ public protocol CalibrationStore: AnyObject {
 /// Keeps all records in one JSON file (small: one entry per route).
 public final class JSONCalibrationStore: CalibrationStore {
     private struct FileContents: Codable {
-        var version = 1
+        /// Raise when the click sound changes: templates of the old one are useless.
+        static let current = 2
+        var version = FileContents.current
         var records: [String: CalibrationRecord] = [:]
         var deviceDelta: Double?
     }
@@ -101,7 +103,8 @@ public final class JSONCalibrationStore: CalibrationStore {
 
     public init(fileURL: URL) {
         self.fileURL = fileURL
-        if let data = try? Data(contentsOf: fileURL), let c = try? Self.decoder.decode(FileContents.self, from: data) {
+        if let data = try? Data(contentsOf: fileURL), let c = try? Self.decoder.decode(FileContents.self, from: data),
+           c.version == FileContents.current {
             contents = c
         } else {
             contents = FileContents()

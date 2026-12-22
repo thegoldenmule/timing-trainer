@@ -67,6 +67,22 @@ final class MatchingWorkerTests: XCTestCase {
         guard case .tooShort = w.finish(stopSample: t.time(ofOrdinal: 7)) else { return XCTFail() }
     }
 
+    /// A few stray sounds over a long session aren't a performance.
+    func testStraySoundsAreNotScoredOrShown() {
+        let t = makeTimeline()
+        let w = worker(t)
+        w.ingest(stride(from: 0, to: 120, by: 10).map { DetectedHit(time: t.time(ofOrdinal: $0) + 900) })
+        let beat = 0.5e9
+        XCTAssertFalse(w.feed.isPlaying(now: UInt64(120 * beat), beatTicks: beat))
+        guard case .tooShort = w.finish(stopSample: t.time(ofOrdinal: 120)) else { return XCTFail() }
+
+        let p = worker(t)
+        p.ingest((0..<16).map { DetectedHit(time: t.time(ofOrdinal: $0)) })
+        let last = p.feed.recentHitTimes.last!
+        XCTAssertTrue(p.feed.isPlaying(now: last, beatTicks: beat))
+        XCTAssertFalse(p.feed.isPlaying(now: last + UInt64(9 * beat), beatTicks: beat), "stopped playing")
+    }
+
     func testStopDuringCountInIsTooShort() {
         let t = makeTimeline()
         let w = worker(t)

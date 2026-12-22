@@ -9,7 +9,7 @@ public struct ClickCheck: Codable, Hashable, Sendable {
     }
     public var beat: Int
     public var result: Result
-    /// Arrival time minus the calibrated arrival time; nil unless heard.
+    /// Arrival error left after lining up to the click; nil unless heard.
     public var offsetMs: Float?
     /// Loudness relative to calibration; nil unless heard.
     public var gainDb: Float?
@@ -17,45 +17,33 @@ public struct ClickCheck: Codable, Hashable, Sendable {
     public var correlation: Float
     /// The hit detector's noise floor at the time (dBFS), for diagnosis.
     public var noiseFloorDb: Float?
+    /// How far the click's arrival had moved from calibration (already corrected for).
+    public var correctionMs: Float?
 
     public init(beat: Int, result: Result, offsetMs: Float? = nil, gainDb: Float? = nil,
-                correlation: Float = 0, noiseFloorDb: Float? = nil) {
+                correlation: Float = 0, noiseFloorDb: Float? = nil, correctionMs: Float? = nil) {
         self.beat = beat
         self.result = result
         self.offsetMs = offsetMs
         self.gainDb = gainDb
         self.correlation = correlation
         self.noiseFloorDb = noiseFloorDb
+        self.correctionMs = correctionMs
     }
 }
 
-/// What recent click checks say about the calibration.
+/// Whether the app currently hears its own click and has lined up to it.
 public enum ClickStatus: Hashable, Sendable {
-    /// No usable click yet.
+    /// Still finding the click.
     case waiting
-    case good(offsetMs: Double)
-    /// Clicks arrive at a different time than when calibrated.
-    case shifted(offsetMs: Double)
-    /// The volume (or phone position) changed since calibration.
-    case louder, quieter
+    /// The click is heard and set to 0 ms; hits are measured from it.
+    case synced
     case notHeard
 
-    public static let maxOffsetMs = 2.0
-    public static let maxGainDb = 3.0
-
-    /// `recent` is oldest first. Masked clicks are ignored; medians of the last
-    /// few heard clicks keep one odd reading from changing the status.
+    /// `recent` is oldest first. Masked clicks are ignored.
     public static func from(_ recent: [ClickCheck]) -> ClickStatus {
         let usable = recent.filter { $0.result != .masked }
-        guard !usable.isEmpty else { return .waiting }
         if usable.count >= 3, usable.suffix(3).allSatisfy({ $0.result == .missing }) { return .notHeard }
-        let heard = usable.filter { $0.result == .heard }.suffix(5)
-        guard !heard.isEmpty else { return .waiting }
-        let offset = OffsetStats.median(heard.map { Double($0.offsetMs ?? 0) })
-        let gain = OffsetStats.median(heard.map { Double($0.gainDb ?? 0) })
-        if abs(offset) > maxOffsetMs { return .shifted(offsetMs: offset) }
-        if gain > maxGainDb { return .louder }
-        if gain < -maxGainDb { return .quieter }
-        return .good(offsetMs: offset)
+        return usable.contains { $0.result == .heard } ? .synced : .waiting
     }
 }

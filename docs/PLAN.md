@@ -26,7 +26,7 @@ change.
 | Click sound | (Approved by the user.) Short tonal burst (≈2.5 kHz + 5 kHz partial, ≤1 ms attack, ~25 ms decay) so the hit detector can notch it out on the speaker route. |
 | Stop | A Stop button on the Live screen. No tap-anywhere. |
 | Mode name | The step-down mode is called **Dropout** (was "Fading"). |
-| Click check | `ClickMonitor` correlates the raw mic input with the calibrated click template around each click and reports arrival offset, loudness vs calibration, or masked/missing. Shown live (`ClickCheckView`) and saved in the session (`clickChecks`). Diagnostic only: it never changes scoring. |
+| Own click | `ClickTracker` learns the click live (median of recent windows that agree), subtracts it at any volume, gates what is left, and moves zero to its real arrival (`offsetSamples`, on top of `R`). Results are saved as `clickChecks`. |
 | Live waveform | A basic scrolling waveform of the raw mic input on the Live screen, fed by `MicLevelMeter` (5 ms peak buckets) on `LiveSession.mic`. |
 
 ## Package: `Packages/TimingKit`
@@ -111,15 +111,16 @@ written here but can only be compiled on a Mac.
 | G Summary + History UI | done; checked in the simulator |
 | D iOS audio + real engine | runs on a device; detection has problems (see Known gaps) and `docs/DEVICE_TESTING.md` |
 
-Package: 123 tests passing on macOS (`swift test --parallel`).
+Package: 124 tests passing on macOS (`swift test --parallel`).
 
 ### Known gaps
-- **Click bleed on a device:** in the first three saved sessions (iPhone 17e,
-  speaker), many scored "hits" sit within 0.3 ms of the click with almost no
-  spread, which is the app hearing itself. They pull the averages toward 0.
-- **Too many onsets on a device:** the same sessions have 1-5 extra onsets per
-  beat. The cause is unknown. Sessions now save each onset's level and
-  rise, and each click's offset and loudness, to find out.
+- **Own click scored as hits (fix needs a device check):** in a silent session
+  the click was 21 dB louder than at calibration, past the old canceller's 8 dB
+  limit, so it scored 304 "hits". `ClickTracker` replaces it; simulated from -6 to +30 dB.
+- **Room sounds as hits:** the session detector now needs 20 dB over the noise
+  floor (was 3), and sessions with under 25% of notes played aren't scored.
+  Very soft taps far from the phone may be missed.
+- `.measurement` mode may lower the speaker volume on iPhones; not compared yet.
 - The rest of `docs/DEVICE_TESTING.md` hasn't been worked through.
 
 ### Changes from the plan made while building
