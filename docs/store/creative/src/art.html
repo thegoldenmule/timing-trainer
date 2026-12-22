@@ -1,0 +1,45 @@
+<!DOCTYPE html><meta charset="utf-8">
+<!-- art.html?art=header | search   (&s=.25 draws a quarter-size draft, &safe=1 outlines the art safe area) -->
+<style>*{margin:0}body{background:#020617;overflow:hidden}canvas{display:block}</style>
+<body><script src="paint.js"></script><script>
+const q=new URLSearchParams(location.search),S=+(q.get('s')||1);
+// Same bands as AccuracyBand in the app: 10, 25 and 50 ms.
+const hue=ms=>(ms=Math.abs(ms),ms<=10?C.green:ms<=25?C.amber:ms<=50?C.orange:C.red);
+const ease=t=>(t=clamp(t),t*t*(3-2*t));
+
+const ART={
+// The click drops out: lit beats, one going silent, then ghost beats. Only your hits are left, and they start to drag.
+header:{w:3840,h:1646,safe:[1097,493,1646,661],draw(p){
+  const x=1920,y=823,r=322,d=680,at=i=>x+i*d,lit=[-3,-2,-1];
+  const gone=X=>1-ease((X-x-10)/300);              // how much of the middle beat is left
+  p.glow(100,y,2300,C.purple,.10);
+  for(const i of lit)p.disc(at(i),y,r,{o:0,halo:.5,reach:120});
+  p.disc(x,y,r,{o:0,halo:.5,reach:120,fade:gone});
+  for(const i of lit)p.disc(at(i),y,r,{halo:0});
+  p.disc(x,y,r,{halo:0,fade:gone});
+  const hits=[[1,14],[2,30],[3,40]].map(([i,ms])=>[at(i)+ms*4,hue(ms)]);  // yours, later each time
+  for(const [X,c] of hits)p.glow(X,y,270,c,.5);
+  p.flush();
+  for(let i=0;i<4;i++)p.ring(at(i),y,r,{o:[.9,.85,.65,.5][i],lw:13,dash:40});
+  for(const [X,c] of hits)p.dot(X,y,62,c);
+}},
+// The question, asked inside the beat, over the app's timing strip (19 px = 1 ms).
+search:{w:3840,h:2560,safe:[836,765,2168,1030],draw(p){
+  const x=1920,y=1280,r=1190,ys=1655,X=ms=>x+ms*19;
+  const hits=[[-93,.15],[-71,-.4],[-40,.45],[-22,-.4],[-13,.5],[-6,-.5],[3,.45],[9,-.45],[16,.45],[25,-.35],[42,.35],[72,.4],[91,-.3]];
+  p.disc(x,y,r,{o:0,halo:.95,reach:330});
+  p.shade((a,b)=>clamp(.5-(Math.hypot(a-x,b-y)-r)*S));  // keep the inside of the beat dark
+  for(const [m,v] of hits)p.glow(X(m),ys+v*90,170,hue(m),.42);
+  const z=350,b=1395,m=t=>p.text(t,0,-900,z),o=m('or '),l=x-(o+m('dragging?'))/2;
+  const early=['Rushing',x,1055,z,{col:C.early}],late=['dragging?',l+o,b,z,{align:'left',col:C.late}];
+  p.textGlow(...early);p.textGlow(...late);
+  p.flush();
+  p.line(-20,ys,3860,ys,12,C.tick,.45);
+  for(const m of[-100,-50,50,100])p.line(X(m),ys-52,X(m),ys+52,11,C.tick,.9);
+  p.line(x,ys-125,x,ys+125,18,C.green);
+  for(const [m,v] of hits)p.dot(X(m),ys+v*90,42,hue(m));
+  p.text(...early);p.text(...late);p.text('or ',l,b,z,{align:'left'});
+}}};
+const a=ART[q.get('art')],p=painter(a.w,a.h,S);a.draw(p);
+if(q.get('safe')){p.g.strokeStyle='#f0f';p.g.lineWidth=6;p.g.strokeRect(...a.safe)}
+</script>

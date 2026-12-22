@@ -69,3 +69,8 @@ The microphone is used only to time the taps. Audio is processed in memory on th
 `screenshots/out/6.9` (1320x2868) and `screenshots/out/6.3` (1206x2622), five
 each, in order. Remake them when a screen changes: `docs/store/screenshots/make.sh .`
 from the repo root. It renders the app's real screens with a simulated drummer.
+
+## Header and search images
+`creative/header.png` (3840x1646) shows at the top of the product page.
+`creative/search.png` (3840x2560) shows in search results in place of the
+screenshots. Redraw them with `docs/store/creative/render.sh`.
