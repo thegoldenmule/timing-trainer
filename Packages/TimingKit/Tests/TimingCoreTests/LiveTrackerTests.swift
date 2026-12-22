@@ -79,6 +79,17 @@ final class LiveTrackerTests: XCTestCase {
         }
     }
 
+    /// A far-off tap shows on its own beat straight away, and live and final agree.
+    func testFarTapsShowLiveAtOnce() {
+        let tl = makeTimeline()
+        for ms in [-200.0, -120, 70, 120, 200] {
+            let hs = hits(tl, 0..<64) { $0 % 4 == 3 ? ms : 7 }
+            let (_, out) = run(tl, hs)
+            XCTAssertEqual(out.compactMap { $0?.ordinal }, Array(0..<64), "\(ms) ms")
+            assertMatchesFinal(tl, hs, notes: 64, mean: (3 * 7 + ms) / 4)
+        }
+    }
+
     /// Several extra onsets per beat (as seen on a device) used to pull the live
     /// mean past -100 ms while the summary stayed near zero.
     func testNoisyInputTracksTheSummaryThroughout() {
@@ -92,7 +103,8 @@ final class LiveTrackerTests: XCTestCase {
             _ = t.ingest(h)
             if i >= 30 { XCTAssertLessThan(abs(t.meanMs!), 15, "after hit \(i)") }
         }
-        let r = AlignmentMatcher().match(hits: hs, timeline: tl, scoredRange: 0..<64)
-        XCTAssertEqual(t.meanMs!, OffsetStats.compute(Array(r.offsetsByOrdinal.values))!.meanMs, accuracy: 2)
+        // The last strays run up to beat 64, which live has already reached, so compare over the same notes.
+        let r = AlignmentMatcher().match(hits: hs, timeline: tl, scoredRange: 0..<65)
+        XCTAssertEqual(t.meanMs!, OffsetStats.compute(Array(r.offsetsByOrdinal.values))!.meanMs, accuracy: 1e-6)
     }
 }

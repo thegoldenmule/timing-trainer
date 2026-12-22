@@ -15,7 +15,7 @@ change.
 | Latency | One measured round-trip residual `R` per audio route, applied to onsets before matching. The detector used for calibration and for hits is the same, so its fixed delay cancels. |
 | Click vs expected | `ClickSchedule` decides what is *heard*. `ExpectedTimeline` decides what is *expected* (from the pattern). Nothing assumes hits land on clicks. |
 | Count-in | One bar of clicks before beat 0, never scored. (Added to VISION.md.) |
-| Matching | `NearestMatcher` first (greedy, ±half-gap windows). `AlignmentMatcher` (monotonic Viterbi-style, tracks drift through silence) produces the final summary. `LiveTracker` runs the same alignment one hit at a time for the live screen, so the running mean agrees with the summary (earlier matches can be revised as hits arrive). |
+| Matching | `NearestMatcher` first (greedy, ±half-gap windows). `AlignmentMatcher` (monotonic Viterbi-style, tracks drift through silence) produces the final summary. `LiveTracker` runs the same alignment one hit at a time for the live screen, so the running mean agrees with the summary (earlier matches can be revised as hits arrive). A tap that breaks away from the player's line costs a flat 4 and leaves the line where it was, up to 0.4 of a gap (max 250 ms). Whether anyone was playing is judged with breakaways off, so room noise isn't scored. |
 | Verdict | `T = max(8 ms, 1.5% of a beat)`. Rushing if mean < −T and significant; dragging if > +T; otherwise locked in; fewer than 8 matched hits = not enough data. |
 | Accuracy colors | `AccuracyBand` from \|offset\|: ≤10 ms on beat (green), ≤25 slightly off (amber), ≤50 off (orange), >50 way off (red). Constants in one struct, pure logic in TimingCore. |
 | Confetti (`isTight`) | ≥32 matched hits, ≥30 s, \|mean\| ≤ 5 ms, sd ≤ 12 ms, misses and extras ≤ 5% each; Dropout also needs every reached stage \|mean\| ≤ 15 ms and the silence stage reached. Tunable constants. |
@@ -111,7 +111,7 @@ written here but can only be compiled on a Mac.
 | G Summary + History UI | done; checked in the simulator |
 | D iOS audio + real engine | runs on a device; detection has problems (see Known gaps) and `docs/DEVICE_TESTING.md` |
 
-Package: 124 tests passing on macOS (`swift test --parallel`).
+Package: 131 tests passing on macOS (`swift test --parallel`).
 
 ### Known gaps
 - **Own click scored as hits (fix needs a device check):** in a silent session

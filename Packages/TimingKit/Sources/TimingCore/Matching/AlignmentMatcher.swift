@@ -22,11 +22,29 @@ public struct AlignmentParameters: Codable, Hashable, Sendable {
     public var smoothnessSigmaMs: Double = 25
     public var missPenalty: Double = 6
     public var extraPenalty: Double = 6
+    /// Flat cost of a tap that breaks away from the player's line (their recent
+    /// offset). It is paid once, and the line stays where it was, so one bad tap
+    /// is scored as a bad tap and the next good one costs nothing. With the
+    /// emission cost it stays below `extraPenalty` all the way to the limit, so
+    /// a late tap shows live before the next one arrives.
+    public var breakawayCost: Double = 4
+    /// How far a breakaway tap may be from the beat, or from the player's line,
+    /// and still be a tap: this fraction of the gap to the next note, and never
+    /// more than `breakawayMaxMs`. Past that it is a miss plus an extra.
+    public var breakawayGapFraction: Double = 0.4
+    public var breakawayMaxMs: Double = 250
     /// Beam width: alignment states kept after each hit.
     public var maxStates: Int = 64
 
     public init() {}
     public static let `default` = AlignmentParameters()
+    /// No breakaway taps: only a smooth run of hits matches. Random room noise
+    /// doesn't, so this tells playing from noise.
+    public static let steadyOnly: AlignmentParameters = {
+        var p = AlignmentParameters()
+        p.breakawayCost = .infinity
+        return p
+    }()
 
     func isSparse(_ kind: StageKind) -> Bool {
         switch kind {
@@ -40,7 +58,8 @@ public struct AlignmentParameters: Codable, Hashable, Sendable {
 /// over "last matched ordinal" states with a beam). Unlike `NearestMatcher` it
 /// follows a drummer who drifts more than half a beat through silent stages,
 /// keeps a truly skipped note as one miss, and resolves dense patterns played
-/// uniformly late by preferring a smooth offset path.
+/// uniformly late by preferring a smooth offset path. A single tap far off that
+/// path is still scored as a tap (see `AlignmentParameters.breakawayCost`).
 public struct AlignmentMatcher: Matcher {
     public var parameters: AlignmentParameters
     /// Don't count notes before the first matched one as misses.
@@ -97,9 +116,23 @@ public struct AlignmentMatcher: Matcher {
 /// runs it over a whole session and walks the trace back; `LiveTracker` keeps
 /// one running and reads the best path so far.
 struct AlignmentSearch: Sendable {
+    /// A path is known by its last matched note and by the note that set the
+    /// player's line. They differ after a breakaway tap, which leaves the line alone.
+    struct Key: Hashable, Comparable, Sendable {
+        var last: Int
+        var line: Int?
+
+        static func < (a: Key, b: Key) -> Bool {
+            a.last != b.last ? a.last < b.last : (a.line ?? Int.min) < (b.line ?? Int.min)
+        }
+    }
+
     struct Node: Sendable {
         var cost: Double
+        /// Offset of the newest matched hit.
         var lastOffsetMs: Double?
+        /// The player's line: offset of the last matched hit that wasn't a breakaway.
+        var lineMs: Double?
         /// Matched hits on this path, and the sum of their offsets.
         var count = 0
         var sumMs = 0.0
@@ -120,8 +153,8 @@ struct AlignmentSearch: Sendable {
     let trimLeadingMisses: Bool
     /// Off for live use, where only the running totals are needed.
     let recordsTrace: Bool
-    /// Best path per "last matched ordinal"; `range.lowerBound - 1` = nothing matched yet.
-    private(set) var states: [Int: Node]
+    /// Best path per key, in key order; `last == range.lowerBound - 1` = nothing matched yet.
+    private(set) var states: [(key: Key, node: Node)]
     private(set) var arena: [Step] = []
 
     init(geometry: NoteGeometry, range: Range<Int>, trimLeadingMisses: Bool, recordsTrace: Bool) {
@@ -129,62 +162,76 @@ struct AlignmentSearch: Sendable {
         self.range = range
         self.trimLeadingMisses = trimLeadingMisses
         self.recordsTrace = recordsTrace
-        states = [range.lowerBound - 1: Node(cost: 0)]
+        states = [(Key(last: range.lowerBound - 1, line: nil), Node(cost: 0))]
     }
 
     mutating func ingest(hitTime: Double, index: Int = 0) {
         let p = geometry.parameters
         let first = range.lowerBound
         let start = first - 1
-        let cands = geometry.candidates(for: hitTime, in: range)
-        var next: [Int: Node] = [:]
-        func relax(_ j: Int, _ node: Node, ordinal: Int?, offsetMs: Double) {
-            if let cur = next[j], cur.cost <= node.cost { return }
-            var node = node
-            if recordsTrace {
-                arena.append(Step(hit: index, ordinal: ordinal, offsetMs: offsetMs, parent: node.trace))
-                node.trace = arena.count - 1
-            }
-            next[j] = node
+        let cands = geometry.candidates(for: hitTime, in: range).compactMap { n in
+            geometry.emission(hitTime: hitTime, ordinal: n).map { (ordinal: n, cost: $0.cost, offsetMs: $0.offsetMs, breakawayMs: $0.breakawayMs) }
         }
-        for (j, node) in states {
+        var next: [Key: Node] = [:]
+        func relax(_ key: Key, _ node: Node) {
+            if let cur = next[key], cur.cost <= node.cost { return }
+            next[key] = node
+        }
+        for (key, node) in states {
             var extra = node
             extra.cost += p.extraPenalty
             extra.matchedNewest = false
-            relax(j, extra, ordinal: nil, offsetMs: 0)
-            for c in cands where c > j {
-                guard let e = geometry.emission(hitTime: hitTime, ordinal: c) else { continue }
-                let skipped = j == start ? (trimLeadingMisses ? 0 : c - first) : c - j - 1
+            relax(key, extra)
+            for c in cands where c.ordinal > key.last {
+                let skipped = key.last == start ? (trimLeadingMisses ? 0 : c.ordinal - first) : c.ordinal - key.last - 1
                 var matched = node
-                matched.cost += e.cost + Double(skipped) * p.missPenalty
-                if let lastMs = node.lastOffsetMs {
-                    let z = (e.offsetMs - lastMs) / (p.smoothnessSigmaMs * Double(c - j).squareRoot())
+                matched.cost += c.cost + Double(skipped) * p.missPenalty
+                matched.lastOffsetMs = c.offsetMs
+                matched.count += 1
+                matched.sumMs += c.offsetMs
+                matched.matchedNewest = true
+
+                // A breakaway: scored, but the line stays put.
+                let fromLine = node.lineMs.map { abs(c.offsetMs - $0) } ?? .infinity
+                if min(abs(c.offsetMs), fromLine) <= c.breakawayMs {
+                    var breakaway = matched
+                    breakaway.cost += p.breakawayCost
+                    relax(Key(last: c.ordinal, line: key.line), breakaway)
+                }
+                // On the line, which moves to this hit.
+                if let line = key.line {
+                    let z = fromLine / (p.smoothnessSigmaMs * Double(c.ordinal - line).squareRoot())
                     matched.cost += z * z
                 }
-                matched.lastOffsetMs = e.offsetMs
-                matched.count += 1
-                matched.sumMs += e.offsetMs
-                matched.matchedNewest = true
-                relax(c, matched, ordinal: c, offsetMs: e.offsetMs)
+                matched.lineMs = c.offsetMs
+                relax(Key(last: c.ordinal, line: c.ordinal), matched)
             }
         }
-        if next.count > p.maxStates {
-            let kept = next.sorted { $0.value.cost < $1.value.cost }.prefix(p.maxStates)
-            next = Dictionary(uniqueKeysWithValues: kept.map { ($0.key, $0.value) })
+        var kept = next.map { (key: $0.key, node: $0.value) }
+        if kept.count > p.maxStates {
+            kept.sort { $0.node.cost != $1.node.cost ? $0.node.cost < $1.node.cost : $0.key < $1.key }
+            kept.removeLast(kept.count - p.maxStates)
         }
-        states = next
+        kept.sort { $0.key < $1.key }
+        if recordsTrace {
+            for i in kept.indices {
+                let node = kept[i].node
+                arena.append(Step(hit: index, ordinal: node.matchedNewest ? kept[i].key.last : nil,
+                                  offsetMs: node.matchedNewest ? node.lastOffsetMs ?? 0 : 0, parent: node.trace))
+                kept[i].node.trace = arena.count - 1
+            }
+        }
+        states = kept
     }
 
     /// The cheapest path, counting notes after its last match up to `lastOrdinal` as misses.
     func best(lastOrdinal: Int) -> (ordinal: Int, node: Node, trace: Int) {
-        func total(_ e: (key: Int, value: Node)) -> Double {
-            e.value.cost + Double(max(0, lastOrdinal - e.key)) * geometry.parameters.missPenalty
+        func total(_ s: (key: Key, node: Node)) -> Double {
+            s.node.cost + Double(max(0, lastOrdinal - s.key.last)) * geometry.parameters.missPenalty
         }
-        let b = states.min { a, b in
-            let ta = total(a), tb = total(b)
-            return ta < tb || (ta == tb && a.key < b.key)
-        }!
-        return (b.key, b.value, b.value.trace)
+        // `states` is in key order and `min` keeps the first of equals, so ties are stable.
+        let b = states.min { total($0) < total($1) }!
+        return (b.key.last, b.node, b.node.trace)
     }
 }
 
@@ -214,15 +261,17 @@ struct NoteGeometry: Sendable {
         return lo <= hi ? lo...hi : range.lowerBound...range.lowerBound
     }
 
-    /// Emission cost and offset for matching a hit to note `n`, or nil if gated out.
-    func emission(hitTime: Double, ordinal n: Int) -> (cost: Double, offsetMs: Double)? {
+    /// Emission cost, offset and breakaway limit for matching a hit to note `n`, or nil if gated out.
+    func emission(hitTime: Double, ordinal n: Int) -> (cost: Double, offsetMs: Double, breakawayMs: Double)? {
         let off = hitTime - timeline.time(ofOrdinal: n)
         let g = timeline.gap(around: n)
-        let frac = off / (off < 0 ? g.prev : g.next)
+        let gap = off < 0 ? g.prev : g.next
+        let frac = off / gap
         let sparse = isSparse(n)
         let gate = sparse ? parameters.sparseGate : parameters.supportedGate
         guard abs(frac) <= gate + 1e-9 else { return nil }
         let z = frac / (sparse ? parameters.sparseSigma : parameters.supportedSigma)
-        return (z * z, timeline.grid.ms(samples: off))
+        return (z * z, timeline.grid.ms(samples: off),
+                min(parameters.breakawayMaxMs, parameters.breakawayGapFraction * timeline.grid.ms(samples: gap)))
     }
 }

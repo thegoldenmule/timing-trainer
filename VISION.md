@@ -59,6 +59,9 @@ To get honest millisecond numbers the app has to measure this.
   window, e.g. ± half a beat). Hits with no beat nearby are ignored or
   counted as extra.
 - Offset per hit in ms after the latency correction.
+- **Bad taps count.** A tap far from the player's other taps is still scored as
+  early or late if it's within 0.4 of a beat (250 ms at most) of an otherwise
+  unplayed beat. Past that it's one missed beat plus one extra.
 
 ### 4. Session summary
 

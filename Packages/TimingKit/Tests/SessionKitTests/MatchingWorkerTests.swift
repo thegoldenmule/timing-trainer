@@ -83,6 +83,24 @@ final class MatchingWorkerTests: XCTestCase {
         XCTAssertFalse(p.feed.isPlaying(now: last + UInt64(9 * beat), beatTicks: beat), "stopped playing")
     }
 
+    /// Room noise at random times, about one sound per beat, isn't a performance;
+    /// very sloppy playing is.
+    func testRandomNoiseIsNotScoredButSloppyPlayingIs() {
+        let t = makeTimeline()
+        for seed in 0..<20 {
+            var rng = SeededRNG(seed: UInt64(seed))
+            let noise = (0..<64).map { _ in t.time(ofOrdinal: 0) + rng.nextUnit() * 64 * t.grid.samplesPerBeat }.sorted()
+            let w = worker(t)
+            w.ingest(noise.map { DetectedHit(time: $0) })
+            if case .completed = w.finish(stopSample: t.time(ofOrdinal: 64)) { XCTFail("noise scored, seed \(seed)") }
+
+            let p = worker(t)
+            p.ingest(SyntheticPerformer.perform(timeline: t, ordinals: 0..<64, profile: PerformerProfile(jitterSdMs: 60),
+                                                seed: UInt64(seed)).hits)
+            guard case .completed = p.finish(stopSample: t.time(ofOrdinal: 64)) else { XCTFail("playing refused, seed \(seed)"); continue }
+        }
+    }
+
     func testStopDuringCountInIsTooShort() {
         let t = makeTimeline()
         let w = worker(t)

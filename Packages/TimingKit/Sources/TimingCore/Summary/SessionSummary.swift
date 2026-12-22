@@ -55,7 +55,8 @@ public struct HitRecord: Codable, Hashable, Sendable {
 
 public struct SessionSummary: Codable, Identifiable, Hashable, Sendable {
     public var schemaVersion: Int = 1
-    public var scoringVersion: Int = 1
+    /// 2: taps far from the others are scored instead of dropped.
+    public var scoringVersion: Int = 2
     public var id: UUID
     public var date: Date
     public var mode: SessionMode

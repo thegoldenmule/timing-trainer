@@ -94,8 +94,8 @@ public final class MatchingWorker: @unchecked Sendable {
     public var recordedHitCount: Int { lock.withLock { hits.count } }
 
     /// Scores everything recorded up to `stopSample` (session samples).
-    /// Returns `.tooShort` below `minMatchedHits`, or if fewer than
-    /// `minPlayedFraction` of the notes were played (stray sounds, not playing). Further `ingest` calls are ignored.
+    /// Returns `.tooShort` below `minMatchedHits` steady hits, or if fewer than
+    /// `minPlayedFraction` of the notes were played steadily (stray sounds, not playing). Further `ingest` calls are ignored.
     public func finish(stopSample: Double, id: UUID = UUID(), date: Date = Date(),
                        latencyMs: Double = 0, audioRoute: String? = nil, clickChecks: [ClickCheck]? = nil,
                        thresholds: ScoringThresholds = .default) -> SessionOutcome {
@@ -106,9 +106,12 @@ public final class MatchingWorker: @unchecked Sendable {
         let range = timeline.scoredRange(stopTime: stopSample)
         guard !range.isEmpty else { return .tooShort }
         let result = finalMatcher.match(hits: recorded, timeline: timeline, scoredRange: range)
-        let matched = result.offsetsByOrdinal.count
-        guard matched >= minMatchedHits,
-              Double(matched) >= Self.minPlayedFraction * Double(matched + result.missedOrdinals.count) else { return .tooShort }
+        // Judge "was anyone playing" on steady hits only: the scoring match accepts
+        // far-off taps, so random room noise would pass it.
+        let steady = AlignmentMatcher(parameters: .steadyOnly).match(hits: recorded, timeline: timeline, scoredRange: range)
+        let played = steady.offsetsByOrdinal.count
+        guard played >= minMatchedHits,
+              Double(played) >= Self.minPlayedFraction * Double(played + steady.missedOrdinals.count) else { return .tooShort }
         let grid = timeline.grid
         let duration = max(0, (stopSample - Double(grid.originSample)) / grid.sampleRate)
         let meta = SessionMeta(id: id, date: date, durationSeconds: duration, latencyMs: latencyMs, audioRoute: audioRoute)

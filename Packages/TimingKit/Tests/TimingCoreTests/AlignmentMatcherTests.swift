@@ -164,6 +164,75 @@ final class AlignmentMatcherTests: XCTestCase {
         XCTAssertLessThan(greedy.offsetsByOrdinal.count, 128)
     }
 
+    // MARK: taps far from the player's other taps
+
+    private func assertAllScored(_ tl: ExpectedTimeline, _ offs: [Double?], _ message: String,
+                                 file: StaticString = #filePath, line: UInt = #line) {
+        let hs = hits(tl, 0..<offs.count) { offs[$0] }
+        let r = matcher.match(hits: hs, timeline: tl, scoredRange: 0..<offs.count)
+        for (n, ms) in offs.enumerated() {
+            if let ms { XCTAssertEqual(r.offsetsByOrdinal[n] ?? .infinity, ms, accuracy: 1e-6, "\(message) note \(n)", file: file, line: line) }
+            else { XCTAssertNil(r.offsetsByOrdinal[n], "\(message) note \(n)", file: file, line: line) }
+        }
+        XCTAssertEqual(r.extraCount, 0, message, file: file, line: line)
+    }
+
+    /// These used to become a miss plus an extra from about 60 ms, hiding sloppy taps from the average.
+    func testOneFarTapIsScoredWhereverItFalls() {
+        for (bpm, limit) in [(60.0, 240.0), (120, 200), (200, 120)] {
+            let tl = makeTimeline(bpm: bpm)
+            for ms in stride(from: 40.0, through: limit, by: 20) {
+                for signed in [-ms, ms] {
+                    for pos in [0, 15, 31] {
+                        assertAllScored(tl, (0..<32).map { $0 == pos ? signed : 7 }, "\(signed) ms at \(bpm) bpm")
+                    }
+                }
+            }
+        }
+    }
+
+    func testEveryFourthTapLateReachesTheAverage() {
+        let tl = makeTimeline()
+        for ms in [60.0, 70, 90, 120, 200, -120] {
+            let offs = (0..<64).map { $0 % 4 == 3 ? ms : 7 }
+            assertAllScored(tl, offs, "every 4th at \(ms)")
+        }
+    }
+
+    func testSloppyPlayingKeepsItsTrueSpread() {
+        let tl = makeTimeline()
+        for sd in [20.0, 40] {
+            var rng = TestRNG(state: 17)
+            assertAllScored(tl, (0..<200).map { _ in 7 + rng.gaussian(sd: sd) }, "sd \(sd)")
+        }
+    }
+
+    /// Far taps must not break the drift tracking: a cheap jump would let the path slip a beat.
+    func testFarTapsAndSkipsWhileDriftingInSilence() {
+        let tl = makeTimeline(mode: .dropout(stages: [Stage(kind: .quarters, bars: 2), Stage(kind: .silence, bars: 16)]))
+        let offs: [Double?] = (0..<72).map { n in
+            if [20, 41, 55].contains(n) { return nil }
+            return (n < 8 ? 0 : 5.0 * Double(n - 8)) + (n % 7 == 3 ? 100 : 0)
+        }
+        assertAllScored(tl, offs, "drift")
+    }
+
+    /// Where the line is drawn: a lone sound on an unplayed beat is a tap within 0.4 of a beat
+    /// (at most 250 ms), and past that a miss plus an extra.
+    func testLoneSoundPastTheLimitIsAMissAndAnExtra() {
+        for (bpm, inside, outside) in [(60.0, 245.0, 265.0), (120, 195, 215), (200, 115, 135)] {
+            let tl = makeTimeline(bpm: bpm)
+            for sign in [-1.0, 1] {
+                let near = matcher.match(hits: hits(tl, 0..<32) { $0 == 15 ? sign * inside : 0 }, timeline: tl, scoredRange: 0..<32)
+                XCTAssertEqual(near.extraCount, 0)
+                XCTAssertTrue(near.missedOrdinals.isEmpty)
+                let far = matcher.match(hits: hits(tl, 0..<32) { $0 == 15 ? sign * outside : 0 }, timeline: tl, scoredRange: 0..<32)
+                XCTAssertEqual(far.extraCount, 1)
+                XCTAssertEqual(far.missedOrdinals, [15])
+            }
+        }
+    }
+
     func testEmptyAndSingle() {
         let tl = makeTimeline()
         XCTAssertEqual(matcher.match(hits: [], timeline: tl, scoredRange: 0..<8).missedOrdinals.count, 8)
