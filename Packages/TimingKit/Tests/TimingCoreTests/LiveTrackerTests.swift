@@ -16,6 +16,13 @@ final class LiveTrackerTests: XCTestCase {
         XCTAssertEqual(t.count, 32)
     }
 
+    func testRecentMeanFollowsThePlayer() {
+        let tl = makeTimeline()
+        let (t, _) = run(tl, hits(tl, 0..<48) { $0 < 40 ? 40 : 2 })
+        XCTAssertEqual(t.recentMeanMs!, 2, accuracy: 1e-6)
+        XCTAssertEqual(t.meanMs!, (40 * 40 + 8 * 2) / 48, accuracy: 1e-6)
+    }
+
     func testCountInIgnoredAndDoubleTriggersRejected() {
         let tl = makeTimeline()
         var hs = hits(tl, -4..<16) { _ in 3 }

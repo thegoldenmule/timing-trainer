@@ -161,13 +161,18 @@ about 45% opacity.
      hits are green, and other room sound is gray. Each click also keeps a
      full-height purple tick, so it shows even when a hit lands on top of it. A small legend under it shows
      both, and flashes each time the app picks out its own click. It reads
-     `CLICK · 0 MS` once lined up, or `CAN'T HEAR CLICK`.
+     `CALIBRATING` with a spinner while it lines up to its click, at the start
+     and whenever the sound changes (phone moved, volume changed), then
+     `CLICK · 0 MS`, or `CAN'T HEAR CLICK`.
    - The average only shows while you're playing (four hits in the last eight
      beats). Otherwise it says `LISTENING`.
    - A horizontal timing strip: the center line is "on the beat" and each hit
      drops a dot left (early) or right (late), colored by accuracy, fading out
-     over a few seconds so you see the recent spread.
-   - One big running number: the current average offset (`−8 ms`).
+     over a few seconds so you see the recent spread. Marks along it give the
+     scale in ms.
+   - One big rolling number: the average offset of the last eight notes
+     (`−8 ms`), so it follows you when you get back on track. The whole-session
+     average is on the summary.
    - A Stop button ends the session. (A stick hitting the screen won't
      register on a capacitive touchscreen, so there's no need to guard it.)
 4. **Summary card:** in the Wrapped style. The headline number counts up

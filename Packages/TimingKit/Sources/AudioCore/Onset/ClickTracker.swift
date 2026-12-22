@@ -42,6 +42,10 @@ public final class ClickTracker {
     /// Removal always gets the click at least this far down once it matches.
     static let maxLeftoverDb = -12.0
     static let exactSeconds = 0.0006
+    static let deadOnSeconds = 0.0001
+    static let aloneSeconds = 0.0012
+    static let repeatWindowSeconds = 0.0025
+    static let repeatSpreadSeconds = 0.00025
 
     /// One click window: as heard, around the click's partials, and without low rumble.
     private struct Segment { var raw: [Float]; var band: [Float]; var wide: [Float]; var energy: Double }
@@ -67,8 +71,9 @@ public final class ClickTracker {
     private var pending: [(click: ScheduledClick, gain: Double)] = []
     private var gates: [(from: Double, to: Double, minLevelDb: Double)] = []
     private var arrivals: [(index: Int, frame: Double, levelDb: Double)] = []
-    /// Clicks that had a quiet onset exactly on them, and the last one with any other onset near.
-    private var exactOnsets: [Int] = []
+    /// Quiet onsets right by a recent click, and the last click with any other onset near.
+    private var closeOnsets: [(index: Int, late: Double)] = []
+    private var relearned = false
     private var lastOtherOnset = Int.min / 2
     private var buffer: [Float] = []
     private var bufferStart: Double?
@@ -103,6 +108,8 @@ public final class ClickTracker {
         gates.filter { f >= $0.from && f <= $0.to }.map(\.minLevelDb).max().map { BleedGate(minLevelDb: $0, minStrengthDb: 0) }
     }
 
+    var lastArrival: (frame: Double, levelDb: Double)? { arrivals.last.map { ($0.frame, $0.levelDb) } }
+
     /// Second check on an onset the detector found: is it our click after all?
     ///
     /// When removal fails, what is left starts within a fraction of a
@@ -110,13 +117,20 @@ public final class ClickTracker {
     /// once, but not repeatedly, and not without ever landing anywhere else.
     public func isOwnClick(onsetFrame f: Double, levelDb: Double) -> Bool {
         guard let c = arrivals.min(by: { abs($0.frame - f) < abs($1.frame - f) }) else { return false }
-        guard abs(c.frame - f) < Self.exactSeconds * fs, levelDb < c.levelDb else {
+        let late = f - c.frame
+        guard abs(late) < Self.repeatWindowSeconds * fs, levelDb < c.levelDb else {
             lastOtherOnset = c.index
             return false
         }
-        exactOnsets.removeAll { $0 < c.index - 8 }
-        defer { exactOnsets.append(c.index) }
-        return c.index - lastOtherOnset > 4 || exactOnsets.count >= 3
+        // Dead on, or the same quarter of a millisecond, again and again is a machine.
+        closeOnsets.removeAll { $0.index < c.index - 8 }
+        let same = closeOnsets.filter { abs($0.late - late) < Self.repeatSpreadSeconds * fs }.count
+        let exact = abs(late) < Self.exactSeconds * fs ? closeOnsets.filter { abs($0.late) < Self.exactSeconds * fs }.count : 0
+        // Leftovers are often within a few samples of the click. Nobody does that twice in a few beats.
+        let dead = Self.deadOnSeconds * fs
+        let deadOn = abs(late) < dead && closeOnsets.contains { abs($0.late) < dead }
+        closeOnsets.append((c.index, late))
+        return deadOn || same >= 3 || exact >= 3 || (abs(late) < Self.aloneSeconds * fs && c.index - lastOtherOnset > 4)
     }
 
     public func process(_ input: UnsafeBufferPointer<Float>, startFrame: Double, mapper: TimelineMapper, noiseFloorDb: Double?,
@@ -132,6 +146,7 @@ public final class ClickTracker {
             guard at >= 20 else { continue }   // audio lost
             var check = handle(at: at, soundGain: p.gain, bufferStart: bs)
             check.beat = p.click.beat
+            if relearned { check.relearned = true; relearned = false }
             check.noiseFloorDb = noiseFloorDb.map { Float($0) }
             onCheck?(check)
         }
@@ -237,6 +252,7 @@ public final class ClickTracker {
         waveWide = Self.highPass(tapered, fs)
         active = activeRange(onset: onset)
         waveLevelDb = hitLevel(tapered)
+        relearned = hasLearned   // the first time is just lining up
         hasLearned = true
         runningGain = 1
         offsetSamples = onset - Double(margin) - Self.templatePreSeconds * fs

@@ -23,6 +23,8 @@ public struct LiveTracker: Sendable {
     public private(set) var count = 0
     /// Mean offset of those hits.
     public private(set) var meanMs: Double?
+    /// Mean offset over the last eight notes, so the live number follows the player.
+    public private(set) var recentMeanMs: Double?
 
     public init(timeline: ExpectedTimeline, parameters: AlignmentParameters = .default) {
         self.timeline = timeline
@@ -46,6 +48,8 @@ public struct LiveTracker: Sendable {
         let best = search.best(lastOrdinal: timeline.scoredRange(stopTime: hit.time).upperBound - 1)
         count = best.node.count
         meanMs = count > 0 ? best.node.sumMs / Double(count) : nil
+        let recent = best.node.recent
+        recentMeanMs = recent.isEmpty ? nil : recent.reduce(0) { $0 + $1.ms } / Double(recent.count)
         guard best.node.matchedNewest, let offset = best.node.lastOffsetMs else { return nil }
         return LiveMatch(ordinal: best.ordinal, offsetMs: offset, note: timeline.note(ordinal: best.ordinal))
     }

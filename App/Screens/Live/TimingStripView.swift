@@ -28,13 +28,41 @@ struct TimingStripView: View {
             }
             .frame(height: 64)
 
+            scale
+
             HStack {
                 Eyebrow("EARLY", color: Palette.early)
+                Spacer()
+                Text("MS").font(.system(size: 11, weight: .bold)).foregroundStyle(Palette.textSecondary)
                 Spacer()
                 Eyebrow("LATE", color: Palette.late)
             }
         }
         .accessibilityHidden(true)
+    }
+
+    /// Round numbers that fit the range: 25 ms apart, or 50 when there's room for ±100.
+    private var marks: [Int] {
+        let step = rangeMs >= 100 ? 50 : 25
+        let n = Int(rangeMs) / step
+        return (-n...n).map { $0 * step }
+    }
+
+    private func x(ms: Double, width: Double) -> Double {
+        width / 2 + max(-1, min(1, ms / rangeMs)) * (width / 2 - 12)
+    }
+
+    private var scale: some View {
+        GeometryReader { geo in
+            ForEach(marks, id: \.self) { ms in
+                Text(ms > 0 ? "+\(ms)" : ms < 0 ? "\u{2212}\(-ms)" : "0")
+                    .font(.system(size: 13, weight: .bold).monospacedDigit())
+                    .foregroundStyle(ms == 0 ? Palette.green : Palette.textSecondary)
+                    .fixedSize()
+                    .position(x: x(ms: Double(ms), width: geo.size.width), y: 8)
+            }
+        }
+        .frame(height: 16)
     }
 
     private func drawTrack(in context: inout GraphicsContext, size: CGSize) {
@@ -43,6 +71,14 @@ struct TimingStripView: View {
         track.move(to: CGPoint(x: 0, y: midY))
         track.addLine(to: CGPoint(x: size.width, y: midY))
         context.stroke(track, with: .color(Palette.surfaceRaised), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+
+        for ms in marks where ms != 0 {
+            let tickX = x(ms: Double(ms), width: size.width)
+            var tick = Path()
+            tick.move(to: CGPoint(x: tickX, y: midY - 14))
+            tick.addLine(to: CGPoint(x: tickX, y: midY + 14))
+            context.stroke(tick, with: .color(Palette.textSecondary.opacity(0.6)), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+        }
 
         var center = Path()
         center.move(to: CGPoint(x: size.width / 2, y: 4))
@@ -58,9 +94,7 @@ struct TimingStripView: View {
         let opacity = max(0, 1 - age / reader.window)
         guard opacity > 0 else { return }
 
-        let normalized = max(-1, min(1, Double(hit.offsetMs) / rangeMs))
-        let halfWidth = size.width / 2 - 12
-        let x = size.width / 2 + normalized * halfWidth
+        let x = x(ms: Double(hit.offsetMs), width: size.width)
         // Small vertical spread so stacked dots stay visible.
         let jitter = Double(((hit.beatIndex * 37) % 7 + 7) % 7 - 3) * 4
         let y = size.height / 2 + jitter

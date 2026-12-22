@@ -2,7 +2,7 @@ import SessionKit
 import SwiftUI
 import TimingCore
 
-/// One big running number (or the count-in), with a one-word eyebrow above it.
+/// One big rolling number, the average of the last few hits (or the count-in), with a one-word eyebrow above it.
 struct LiveStatusView: View {
     let clock: BeatClock
     let mode: TestMode
@@ -41,6 +41,7 @@ struct LiveStatusView: View {
                     .contentTransition(.numericText(value: mean ?? 0))
                     .animation(.snappy(duration: 0.2), value: mean)
                     .glow(mean.map { Color.accuracy(ms: $0) } ?? .clear, radius: 18, opacity: 0.4)
+                Eyebrow("LAST 8 HITS").opacity(mean == nil ? 0 : 1)
             }
         }
         .accessibilityElement(children: .combine)

@@ -44,7 +44,9 @@ final class MatchingWorkerTests: XCTestCase {
         XCTAssertEqual(s.latencyMs, 20)
         XCTAssertEqual(s.audioRoute, "Speaker")
         // Live and final agree on clean data.
-        XCTAssertEqual(w.feed.runningMeanMs!, s.overall!.meanMs, accuracy: 0.5)
+        // The live number is the last eight notes; the summary covers the session.
+        let recent = s.hits.filter { $0.kind == .matched }.suffix(8).compactMap { $0.offsetMs.map { Double($0) } }
+        XCTAssertEqual(w.feed.runningMeanMs!, recent.reduce(0, +) / Double(recent.count), accuracy: 0.5)
     }
 
     func testCountInHitsAndExtrasAreNotLiveScored() {

@@ -136,6 +136,8 @@ struct AlignmentSearch: Sendable {
         /// Matched hits on this path, and the sum of their offsets.
         var count = 0
         var sumMs = 0.0
+        /// The latest matches, for the live number.
+        var recent: [(ordinal: Int, ms: Double)] = []
         /// The newest hit was matched (to this state's ordinal), not left as an extra.
         var matchedNewest = false
         var trace = -1   // index into the arena, -1 = none
@@ -147,6 +149,9 @@ struct AlignmentSearch: Sendable {
         let offsetMs: Double
         let parent: Int
     }
+
+    /// How many notes back `Node.recent` goes.
+    static let recentNotes = 8
 
     let geometry: NoteGeometry
     let range: Range<Int>
@@ -189,6 +194,10 @@ struct AlignmentSearch: Sendable {
                 matched.lastOffsetMs = c.offsetMs
                 matched.count += 1
                 matched.sumMs += c.offsetMs
+                if !recordsTrace {
+                    matched.recent.removeAll { $0.ordinal <= c.ordinal - Self.recentNotes }
+                    matched.recent.append((c.ordinal, c.offsetMs))
+                }
                 matched.matchedNewest = true
 
                 // A breakaway: scored, but the line stays put.
@@ -209,7 +218,18 @@ struct AlignmentSearch: Sendable {
         }
         var kept = next.map { (key: $0.key, node: $0.value) }
         if kept.count > p.maxStates {
-            kept.sort { $0.node.cost != $1.node.cost ? $0.node.cost < $1.node.cost : $0.key < $1.key }
+            // Notes that went by since a path's last match will cost it too. Without
+            // them, paths that stopped at a pause look cheapest and crowd out
+            // every path where the player came back.
+            let now = geometry.timeline.nearestOrdinal(to: hitTime)
+            func outlook(_ s: (key: Key, node: Node)) -> Double {
+                if s.key.last == start && trimLeadingMisses { return s.node.cost }
+                return s.node.cost + Double(max(0, now - s.key.last)) * p.missPenalty
+            }
+            kept.sort { a, b in
+                let (x, y) = (outlook(a), outlook(b))
+                return x != y ? x < y : a.key < b.key
+            }
             kept.removeLast(kept.count - p.maxStates)
         }
         kept.sort { $0.key < $1.key }

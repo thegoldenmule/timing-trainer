@@ -19,6 +19,8 @@ public struct ClickCheck: Codable, Hashable, Sendable {
     public var noiseFloorDb: Float?
     /// How far the click's arrival had moved from calibration (already corrected for).
     public var correctionMs: Float?
+    /// The click sounded different (phone moved, volume changed), so the app lined up to it again.
+    public var relearned: Bool?
 
     public init(beat: Int, result: Result, offsetMs: Float? = nil, gainDb: Float? = nil,
                 correlation: Float = 0, noiseFloorDb: Float? = nil, correctionMs: Float? = nil) {

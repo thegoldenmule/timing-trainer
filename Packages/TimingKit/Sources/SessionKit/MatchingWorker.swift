@@ -10,6 +10,8 @@ public protocol LiveMatching: Sendable {
     /// Mean offset and number of matched hits so far. Earlier matches may be
     /// revised, so this isn't always the mean of what `match` returned.
     var meanMs: Double? { get }
+    /// Mean offset over the last few notes, for the live number.
+    var recentMeanMs: Double? { get }
     var count: Int { get }
 }
 
@@ -24,10 +26,13 @@ extension LiveTracker: LiveMatching {
 public struct NearestLiveMatcher: LiveMatching {
     private var taken = Set<Int>()
     private var sumMs = 0.0
+    private var recent: [Double] = []
     public init() {}
 
     public var count: Int { taken.count }
     public var meanMs: Double? { taken.isEmpty ? nil : sumMs / Double(taken.count) }
+
+    public var recentMeanMs: Double? { recent.isEmpty ? nil : recent.reduce(0, +) / Double(recent.count) }
 
     public mutating func match(_ hit: DetectedHit, timeline: ExpectedTimeline) -> (ordinal: Int, offsetMs: Double)? {
         let n = timeline.nearestOrdinal(to: hit.time)
@@ -37,6 +42,7 @@ public struct NearestLiveMatcher: LiveMatching {
         taken.insert(n)
         let ms = timeline.grid.ms(samples: hit.time - timeline.time(ofOrdinal: n))
         sumMs += ms
+        recent = (recent + [ms]).suffix(8)
         return (n, ms)
     }
 }
@@ -79,7 +85,7 @@ public final class MatchingWorker: @unchecked Sendable {
                 hits.append(hit)
                 let match = liveMatcher.match(hit, timeline: timeline)
                 // Even an extra can revise earlier matches.
-                feed.setRunning(meanMs: liveMatcher.meanMs, count: liveMatcher.count)
+                feed.setRunning(meanMs: liveMatcher.recentMeanMs, count: liveMatcher.count)
                 guard let m = match else { continue }
                 let beat = Int(timeline.beat(ofOrdinal: m.ordinal).rounded(.down))
                 let live = LiveHit(hostTime: hostTime(hit.time), offsetMs: Float(m.offsetMs), beatIndex: beat,

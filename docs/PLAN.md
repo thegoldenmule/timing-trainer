@@ -111,7 +111,7 @@ written here but can only be compiled on a Mac.
 | G Summary + History UI | done; checked in the simulator |
 | D iOS audio + real engine | runs on a device; detection has problems (see Known gaps) and `docs/DEVICE_TESTING.md` |
 
-Package: 134 tests passing on macOS (`swift test --parallel`).
+Package: 138 tests passing on macOS (`swift test --parallel`).
 
 ### Known gaps
 - **Own click scored as hits (fix needs a device check):** in a silent session
@@ -123,6 +123,9 @@ Package: 134 tests passing on macOS (`swift test --parallel`).
   recent clicks predict each other better, the gate follows what removal really
   leaves behind, and quiet onsets repeatedly within 0.6 ms of the click are
   treated as the click. `SimulatedAudioIO` can now move the phone.
+- **Quiet taps near the click:** in simulation, taps far quieter than the click
+  can still be lost in what's left of it (about 4 in 60). Loud taps while the
+  phone keeps moving let a few click leftovers score (about 2% of taps).
 - **Room sounds as hits:** the session detector now needs 20 dB over the noise
   floor (was 3), and sessions with under 25% of notes played aren't scored.
   Very soft taps far from the phone may be missed.
