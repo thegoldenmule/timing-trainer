@@ -11,6 +11,8 @@ struct CalibrateView: View {
                 .animation(.cardIn, value: session.calibration)
             Eyebrow(label, color: labelColor)
                 .contentTransition(.opacity)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 32)
             if case .failed = session.calibration {
                 failureActions
             }

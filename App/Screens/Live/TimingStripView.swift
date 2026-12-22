@@ -15,9 +15,10 @@ struct TimingStripView: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            TimelineView(.animation) { timeline in
+            TimelineView(.animation) { _ in
+                // Captured by the Canvas so it changes, and redraws, every frame.
+                let now = HostClock.now
                 Canvas { context, size in
-                    let now = HostClock.now
                     let hits = reader.update(now: now, ticksPerSecond: clock.live.hostTicksPerSecond)
                     drawTrack(in: &context, size: size)
                     for hit in hits {

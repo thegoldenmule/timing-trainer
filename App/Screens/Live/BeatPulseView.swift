@@ -11,8 +11,10 @@ struct BeatPulseView: View {
 
     var body: some View {
         TimelineView(.animation) { _ in
+            // Captured by the Canvas so it changes, and redraws, every frame.
+            let now = HostClock.now
             Canvas { context, canvasSize in
-                draw(in: &context, size: canvasSize, beat: clock.beat(atHost: HostClock.now))
+                draw(in: &context, size: canvasSize, beat: clock.beat(atHost: now))
             }
         }
         .frame(width: size * 1.5, height: size * 1.5)

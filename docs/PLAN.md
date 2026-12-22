@@ -104,19 +104,17 @@ written here but can only be compiled on a Mac.
 | Wave 0 scaffold | done |
 | A timing model | done (merged) |
 | B audio DSP | done (merged) |
-| C design system + Home/Calibrate/Live | written, not yet compiled (needs a Mac) |
+| C design system + Home/Calibrate/Live | done; checked in the simulator |
 | E alignment + live tracking | done (merged); MatchingWorker uses AlignmentMatcher + LiveTracker by default |
 | F session plumbing | done (merged); the simulator runs on `SimulatedSessionEngine` |
-| G Summary + History UI | written, not yet compiled (needs a Mac) |
-| D iOS audio + real engine | written, not yet compiled (needs a Mac + device); see `docs/DEVICE_TESTING.md` |
+| G Summary + History UI | done; checked in the simulator |
+| D iOS audio + real engine | compiles for device, never run on one; see `docs/DEVICE_TESTING.md` |
 
-Package: 110 tests passing on Linux (`swift test`, ~15 s).
+Package: 112 tests passing on macOS (`swift test --parallel`).
 
 ### Known gaps
-- Nothing in `App/` or `AudioIO` has been compiled yet. First step on a Mac:
-  `xcodegen generate`, build, fix compile errors.
-- Leaving the Calibrate screen doesn't cancel the engine's calibration (audio
-  runs on for up to ~7 s).
+- `AudioIO` has never run on a device: calibration, hit detection and real
+  latency are unverified. Next step: `docs/DEVICE_TESTING.md`.
 
 ### Changes from the plan made while building
 - **Onset detection** compares hop energy with energy 2–3 hops earlier (the

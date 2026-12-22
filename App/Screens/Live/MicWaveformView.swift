@@ -11,8 +11,10 @@ struct MicWaveformView: View {
     var seconds: Double = 3
 
     var body: some View {
-        TimelineView(.animation) { _ in
-            Canvas { context, size in
+        TimelineView(.animation) { timeline in
+            // Capturing the frame date makes the Canvas redraw every frame.
+            Canvas { [date = timeline.date] context, size in
+                _ = date
                 draw(in: &context, size: size)
             }
         }

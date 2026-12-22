@@ -14,7 +14,7 @@ struct HistoryCard: View {
     }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 16) {
+        HStack(alignment: .center, spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(SummaryText.relative(summary.date))
                     .font(.system(size: 15, weight: .semibold))
@@ -26,7 +26,9 @@ struct HistoryCard: View {
                 }
                 Eyebrow(summary.verdict.title, color: meanColor.opacity(0.9))
             }
-            Spacer(minLength: 8)
+            .lineLimit(1)
+            .layoutPriority(1)
+            Spacer(minLength: 12)
             Text(SummaryText.headline(summary))
                 .font(.stat(36))
                 .foregroundStyle(meanColor)

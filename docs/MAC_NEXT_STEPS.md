@@ -1,10 +1,11 @@
 # Next steps on the Mac
 
-Written for a Claude Code session running on the user's Mac. Work through
-these in order. Follow `CLAUDE.md` (commit and push after each meaningful
-change). Everything in `Packages/TimingKit` except `AudioIO` was built and
-tested on Linux; **nothing in `App/` or `Sources/AudioIO` has ever been
-compiled**, so expect compile errors there.
+Written for a Claude Code session running on the user's Mac. Follow
+`CLAUDE.md` (commit and push after each meaningful change).
+
+**Status (2026-12-21):** steps 1-4 are done with Xcode 27.3, except opening
+each `#Preview` in Xcode. The app builds for simulator and device, and every
+flow was checked in the simulator. **Start at step 5.**
 
 ## 1. Tooling
 
@@ -17,7 +18,7 @@ brew install xcodegen      # if missing
 
 ```sh
 cd Packages/TimingKit
-swift build && swift test  # expect 110 passing, as on Linux
+swift build && swift test  # expect 112 passing
 ```
 
 Fix anything macOS-specific before going further.
@@ -27,7 +28,7 @@ Fix anything macOS-specific before going further.
 ```sh
 xcodegen generate
 xcodebuild -project TimingTrainer.xcodeproj -scheme TimingTrainer \
-  -destination 'platform=iOS Simulator,name=iPhone 16' build
+  -destination 'platform=iOS Simulator,name=iPhone 17' build
 ```
 
 Fix compile errors until it builds cleanly. Never edit the generated
