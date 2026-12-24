@@ -4,6 +4,8 @@ An iPhone app that trains drummers' timekeeping. It plays a click, listens to
 you through the mic, and shows how many milliseconds ahead of or behind the
 beat each hit lands.
 
+**[Get it on the App Store](https://apps.apple.com/us/app/dropout-drum-trainer/id6850479442)**
+
 The project's code name is still `TimingTrainer`.
 
 <p align="center">

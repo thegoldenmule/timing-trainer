@@ -63,11 +63,12 @@
   }
   .name { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 900; letter-spacing: -.01em; white-space: nowrap; }
   .name img { width: 30px; height: 30px; border-radius: 7px; display: block; }
-  .status {
-    font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase;
-    color: var(--muted); text-align: right;
+  .get {
+    flex: none; padding: 9px 16px; border-radius: 999px; background: var(--text); color: var(--bg);
+    font-size: 14px; font-weight: 800; line-height: 18px; text-decoration: none; white-space: nowrap;
   }
-  .status span { white-space: nowrap; }
+  .get:hover { background: #fff; box-shadow: 0 0 20px rgb(20 184 166 / .6); }
+  .get:focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; }
   nav { position: relative; z-index: 2; display: flex; justify-content: center; gap: 8px; font-size: 13px; line-height: 20px; }
   nav a { padding: 8px 10px; color: var(--muted); text-decoration: none; }
   nav a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
@@ -212,7 +213,8 @@
   @media (max-width: 599px) {
     .notes { grid-template-columns: 1fr; padding-top: 14px; font-size: 15px; line-height: 1.4; text-align: center; text-wrap: balance; }
     .notes p + p { display: none; }
-    .status { font-size: 10px; letter-spacing: .12em; }
+    .get { padding-inline: 13px; font-size: 13px; }
+    .get .more { display: none; }
     .name { font-size: 16px; }
     nav { padding-top: 4px; }
   }
@@ -285,7 +287,7 @@
     .strip .odd { display: none; }
     .name { font-size: 15px; }
     .name img { width: 26px; height: 26px; }
-    .status { font-size: 10px; }
+    .get { padding: 7px 12px; font-size: 12px; }
   }
   @media (min-aspect-ratio: 5/4) and (min-width: 540px) and (max-width: 659px) {
     .name .long { display: none; } /* the phone is in the way */
@@ -305,7 +307,7 @@
 <div class="page">
   <header>
     <p class="name"><img src="icon.png" alt="" width="30" height="30"><span>Dropout<span class="long">: Drum Trainer</span></span></p>
-    <p class="status"><span>iPhone app,</span> <span>in testing</span></p>
+    <a class="get" href="https://apps.apple.com/us/app/dropout-drum-trainer/id6850479442" aria-label="Get Dropout: Drum Trainer on the App Store"><span class="more">Get it on the </span>App Store</a>
   </header>
   <main>
     <h1><span><span class="early">Rushing</span> or</span> <span class="late">dragging?</span></h1>
